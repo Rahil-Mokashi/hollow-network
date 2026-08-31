@@ -13,6 +13,17 @@ graph and pathfinding algorithms written as pure, framework-free,
 unit-tested code completely independent of the renderer. Sound is fully
 procedural (Web Audio oscillators) — no audio files, nothing to license.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Title screen](public/screenshots/title.png) | ![Act I — The Entrance](public/screenshots/act1-entrance.png) |
+| Title screen — a slow cinematic orbit around all five acts' networks at once | Act I — The Entrance, the fully-revealed starting cluster |
+| ![Act II — The Flood Vault](public/screenshots/act2-flood-vault.png) | ![Act IV — The Loop](public/screenshots/act4-the-loop.png) |
+| Act II — fog hides every chamber beyond your current one until the BFS Torch fires | Act IV — a true cyclic subgraph; the teal chamber has already been visited this loop |
+| ![Bonus Trial — The Maze](public/screenshots/bonus-maze.png) | |
+| Bonus Trial — The Maze: unexplored cells colored by the active strategy's heat field, explored cells lit gold in real expansion order | |
+
 ## Run it locally
 
 ```bash
