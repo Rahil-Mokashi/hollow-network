@@ -1,5 +1,7 @@
 # The Hollow Network
 
+[![CI](https://github.com/Rahil-Mokashi/hollow-network/actions/workflows/ci.yml/badge.svg)](https://github.com/Rahil-Mokashi/hollow-network/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A complete 3D web game where the level *is* a graph data structure, played
 across an eight-stage campaign and capped off with three bonus trials —
 A* pathfinding, binary search trees, and sorting. Chambers are nodes,
