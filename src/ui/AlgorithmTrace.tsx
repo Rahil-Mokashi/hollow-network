@@ -24,7 +24,7 @@ export function AlgorithmTrace() {
   const currentNodeId = useGameStore((s) => s.currentNodeId);
   const dfsPath = useGameStore((s) => s.dfsPath);
   const rewindCharges = useGameStore((s) => s.rewindCharges);
-  const visitedThisLoop = useGameStore((s) => s.visitedThisLoop);
+  const ward = useGameStore((s) => s.ward);
   const loopRepeats = useGameStore((s) => s.loopRepeats);
   const bridgeActive = useGameStore((s) => s.bridgeActive);
 
@@ -40,10 +40,7 @@ export function AlgorithmTrace() {
     const uf = new UnionFind(graph.nodeIds());
     for (const edge of graph.edges) uf.union(edge.a, edge.b);
     return uf.components();
-    // graph.addEdge() mutates the Graph in place (same reference) when the
-    // bridge unions — bridgeActive is the signal that forces this to refresh.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [level, graph, bridgeActive]);
+  }, [level, graph]);
 
   return (
     <div className="panel algo-trace">
@@ -78,7 +75,7 @@ export function AlgorithmTrace() {
           </div>
           <div className="trace-line">
             <span className="trace-key">visitedThisLoop</span>
-            <span className="trace-val">{setLiteral(visitedThisLoop)}</span>
+            <span className="trace-val">{setLiteral(ward.visited)}</span>
           </div>
           <div className="trace-line">
             <span className="trace-key">loopRepeats</span>

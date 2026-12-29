@@ -56,7 +56,7 @@ export function Scene() {
   const level = useGameStore((s) => s.level);
   const bridgeActive = useGameStore((s) => s.bridgeActive);
   const revealedNodeIds = useGameStore((s) => s.revealedNodeIds);
-  const { graph } = level;
+  const graph = useGameStore((s) => s.graph);
 
   const clusterBIds = level.clusterBIds ?? [];
   const clusterBSet = new Set(clusterBIds);
@@ -103,7 +103,7 @@ export function Scene() {
         <SettledBridge graph={graph} a={level.bridge.a} b={level.bridge.b} />
       )}
 
-      <FogOfWar level={level} excludeIds={clusterBSet} />
+      <FogOfWar graph={graph} excludeIds={clusterBSet} />
     </>
   );
 }

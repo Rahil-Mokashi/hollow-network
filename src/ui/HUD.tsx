@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useGameStore, ACTS, nextActAfter, TOTAL_OPTIMAL_HOPS } from "../game/store";
-import { saveBestRun, formatTime, type BestRun } from "../game/score";
+import { saveBestRun, computeGrade, formatTime, type BestRun } from "../game/score";
 
 const ABILITY_LABEL: Record<string, string> = {
   bfsTorch: "BFS Torch",
@@ -17,23 +17,25 @@ function FinaleSummary() {
   const enterArchive = useGameStore((s) => s.enterArchive);
   const enterSort = useGameStore((s) => s.enterSort);
 
-  const [result, setResult] = useState<{ best: BestRun; isNewBest: boolean } | null>(null);
+  const runPractice = useGameStore((s) => s.runPractice);
+  const [timeMs] = useState(() => (runStartAt ? Date.now() - runStartAt : 0));
+  const [saved, setSaved] = useState<{ best: BestRun; isNewBest: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const timeMs = runStartAt ? Date.now() - runStartAt : 0;
-    setResult(
-      saveBestRun({ hops: runHops, optimalHops: TOTAL_OPTIMAL_HOPS, timeMs, rewinds: runRewinds, dejaVu: runDejaVu })
-    );
+    if (runPractice) return;
+    const outcome = saveBestRun({ hops: runHops, optimalHops: TOTAL_OPTIMAL_HOPS, timeMs, rewinds: runRewinds, dejaVu: runDejaVu });
+    // StrictMode runs this twice in development; the first answer is the true one.
+    setSaved((prev) => prev ?? outcome);
     // Intentionally runs once, at the moment the finale mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (!result) return null;
-  const { best, isNewBest } = result;
+  const grade = computeGrade(runHops, TOTAL_OPTIMAL_HOPS);
 
   function copyResults() {
-    const text = `The Hollow Network — Rank ${best.grade} · ${best.hops}/${TOTAL_OPTIMAL_HOPS} hops · ${formatTime(best.timeMs)} · ${best.rewinds} rewinds · ${best.dejaVu} déjà vu`;
+    const rank = runPractice ? "Practice run" : `Rank ${grade}`;
+    const text = `The Hollow Network — ${rank} · ${runHops}/${TOTAL_OPTIMAL_HOPS} hops · ${formatTime(timeMs)} · ${runRewinds} rewinds · ${runDejaVu} déjà vu`;
     navigator.clipboard?.writeText(text).then(
       () => setCopied(true),
       () => {}
@@ -50,9 +52,21 @@ function FinaleSummary() {
       </div>
 
       <div className="finale-grade">
-        <span className="grade-letter">{best.grade}</span>
-        {isNewBest && <span className="new-best-badge">New Best</span>}
+        {runPractice ? (
+          <span className="practice-badge">Practice run — no grade</span>
+        ) : (
+          <span className="grade-letter">{grade}</span>
+        )}
+        {saved?.isNewBest && <span className="new-best-badge">New Best</span>}
       </div>
+      {runPractice && (
+        <p className="finale-note">Stages were skipped, so this run is not graded and your best run is unchanged.</p>
+      )}
+      {saved && !saved.isNewBest && (
+        <p className="finale-note">
+          Your best run: rank {saved.best.grade}, {saved.best.hops} hops in {formatTime(saved.best.timeMs)}
+        </p>
+      )}
 
       <div className="finale-stats">
         <div>
@@ -62,7 +76,7 @@ function FinaleSummary() {
           <span className="stat-label">hops / optimal</span>
         </div>
         <div>
-          <span className="stat-value">{formatTime(best.timeMs)}</span>
+          <span className="stat-value">{formatTime(timeMs)}</span>
           <span className="stat-label">time</span>
         </div>
         <div>

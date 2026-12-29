@@ -28,6 +28,7 @@ export function IslandGroup({ offset, active, children }: IslandGroupProps) {
     if (active) {
       elapsed.current = Math.min(elapsed.current + delta, DRIFT_DURATION);
     } else {
+      elapsed.current = 0;
       const idleBob = Math.sin(Date.now() * 0.0004) * 0.4;
       groupRef.current.position.set(offset[0], offset[1] + idleBob, offset[2]);
       return;

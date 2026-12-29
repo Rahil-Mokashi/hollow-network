@@ -1,11 +1,10 @@
 import { useGameStore } from "../game/store";
 
 export function Minimap() {
-  const level = useGameStore((s) => s.level);
+  const graph = useGameStore((s) => s.graph);
   const currentNodeId = useGameStore((s) => s.currentNodeId);
   const revealedNodeIds = useGameStore((s) => s.revealedNodeIds);
   const canTravelTo = useGameStore((s) => s.canTravelTo);
-  const { graph } = level;
 
   const xs = graph.nodeIds().map((id) => graph.nodes.get(id)!.position[0]);
   const zs = graph.nodeIds().map((id) => graph.nodes.get(id)!.position[2]);

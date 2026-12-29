@@ -95,13 +95,13 @@ just "is smaller once").
   where you came from costs one of your limited rewind charges, drawn from
   the same call-stack logic as `dfs.ts`. Stage 1 has one genuine dead end;
   stage 2 has two, against the same three charges, so careless exploration
-  can genuinely strand you — the game detects that exact condition (no
-  legal move remains) and offers a real Retry rather than softlocking.
+  can strand you — the game detects that exact condition (no legal move
+  remains) and offers a Retry rather than softlocking.
 - **Act IV — The Loop, 1/2 and 2/2** (*Cycle Ward*, boss): a true cyclic
   subgraph (verified with `detectCycle`) — stage 2's ring carries a chord
-  that nests a second, shorter cycle inside the first. Re-entering a
-  chamber you've already visited this loop tints the world violet — your
-  only warning. Lose the thread three times and you're soft-respawned at
+  that nests a second, shorter cycle inside the first. Walking back into a
+  visited chamber by any way other than retracing your steps closes a cycle
+  and tints the world violet — your only warning. Lose the thread three times and you're soft-respawned at
   the entrance, no hard fail.
 - **Act V — The Bridge** (*Union-Find Key*, finale): two graph components,
   genuinely disconnected from the start. Reaching the Pylon and using the
@@ -181,12 +181,12 @@ worse score after the fact:
 
 - **Out of moves** — Act II's stages carry a move budget; exceed it before
   reaching the Beacon and the vault fails.
-- **Stranded** — a generalized check (DFS Grapple only) that fires the
-  instant no legal move remains from your current chamber — every rewind
-  charge spent, every branch a dead end. This is unreachable through normal
-  play in the shipped levels (they're built with a margin of spare charges
-  on purpose, so the campaign is always fair) but the detection is real and
-  independently unit-tested, not just present for stages that need it.
+- **Stranded** — Act III only. It fires the moment no legal move remains:
+  every rewind charge is spent and you are standing in a dead end. A rewind
+  reopens the chamber you paid to leave, so you are never stranded while a
+  charge is left. A test walks every possible route through both stages to
+  prove it. (Textbook DFS never re-enters a finished chamber. That is a
+  deliberate difference, and the in-game Field Notes say so.)
 
 ## Accessibility
 
@@ -201,7 +201,9 @@ all.
 
 Runs are graded S/A/B/C by how close your total hop count across the full
 campaign comes to the theoretical optimum (computed once from real
-`bfsShortestPath` calls, not hand-tuned). Your best run (fewest hops, then
+`bfsShortestPath` calls, not hand-tuned: 29 hops, with Act V measured with
+its bridge in place). Skipping a stage makes the run a practice run: no
+grade, and your best run is left alone. Your best run (fewest hops, then
 fastest time) persists in `localStorage` and is shown on the title screen
 and compared against on every finale. "Copy Results" puts a shareable
 one-line summary on the clipboard.

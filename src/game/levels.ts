@@ -260,7 +260,7 @@ export const ACT3B: LevelDef = {
   ability: "dfsGrapple",
   rewindCharges: 3,
   briefing:
-    "Two dead ends this time, against the same three charges. Explore both carelessly and you'll strand yourself with nowhere left to retreat.",
+    "Two dead ends this time, against the same three charges. A rewound chamber opens up again, so spend your last charge carelessly and the next dead end strands you.",
 };
 
 export const ACT4: LevelDef = {
@@ -272,7 +272,7 @@ export const ACT4: LevelDef = {
   ability: "cycleWard",
   loopFailThreshold: 3,
   briefing:
-    "This ring loops back on itself. Re-entering a chamber you've already visited this loop will tint the world violet — that's your only warning. Escape before you lose the thread three times.",
+    "This ring loops back on itself. Walking back into a chamber you've already visited, by any way other than retracing your steps, tints the world violet: that's your only warning. Escape before you lose the thread three times.",
 };
 
 export const ACT4B: LevelDef = {
@@ -284,7 +284,7 @@ export const ACT4B: LevelDef = {
   ability: "cycleWard",
   loopFailThreshold: 3,
   briefing:
-    "A second loop nests inside the first — two ways to lose the thread instead of one. The Ward still fires on the same rule: any chamber revisited this loop.",
+    "A second loop nests inside the first — two ways to lose the thread instead of one. The Ward still fires on the same rule: a visited chamber, reached without retracing your steps.",
 };
 
 export const ACT5: LevelDef = {

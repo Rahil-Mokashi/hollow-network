@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { Graph } from "../graph/types";
 import { bfsOneRing, bfsShortestPath } from "../graph/bfs";
-import { UnionFind } from "../graph/unionFind";
+import { UnionFind, unionTrace } from "../graph/unionFind";
+import { wardStart, wardStep } from "../graph/cycleDetect";
+import type { WardState } from "../graph/cycleDetect";
 import { ACT1, ACTS } from "./levels";
 import type { LevelDef } from "./levels";
 import { playChime, playCommit, playRewind, playDejaVu, playFanfare, playSwell, playWhoosh } from "../audio/sound";
@@ -18,8 +20,11 @@ interface GameState {
   runHops: number;
   runRewinds: number;
   runDejaVu: number;
+  /** True once any stage was skipped: the run gets no grade and is never saved as a best run. */
+  runPractice: boolean;
 
   level: LevelDef;
+  /** This attempt's own copy of the level graph. The Key adds the bridge here, never to level.graph. */
   graph: Graph;
   currentNodeId: string;
   revealedNodeIds: Set<string>;
@@ -40,7 +45,7 @@ interface GameState {
   grappleUsed: boolean;
 
   // Cycle Ward (Act IV)
-  visitedThisLoop: Set<string>;
+  ward: WardState;
   loopRepeats: number;
   dejaVuAt: number | null;
   cycleWardUsed: boolean;
@@ -71,13 +76,19 @@ function initialReveal(level: LevelDef): Set<string> {
   return new Set([level.startId]);
 }
 
-function computeOptimal(level: LevelDef): number | null {
+/** Fewest hops to the goal. A stage with a bridge is measured with the bridge in place, since using the Key costs no hops. */
+export function computeOptimal(level: LevelDef): number | null {
   if (!level.goalId) return null;
-  const path = bfsShortestPath(level.graph, level.startId, level.goalId);
+  const graph = level.graph.clone();
+  if (level.bridge) graph.addEdge(level.bridge.a, level.bridge.b);
+  const path = bfsShortestPath(graph, level.startId, level.goalId);
   return path ? path.length - 1 : null;
 }
 
 export const TOTAL_OPTIMAL_HOPS = ACTS.reduce((sum, act) => sum + (computeOptimal(act) ?? 0), 0);
+
+const TORCH_REVEAL_MS = 420;
+let torchTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useGameStore = create<GameState>((set, get) => ({
   screen: "title",
@@ -85,9 +96,10 @@ export const useGameStore = create<GameState>((set, get) => ({
   runHops: 0,
   runRewinds: 0,
   runDejaVu: 0,
+  runPractice: false,
 
   level: ACT1,
-  graph: ACT1.graph,
+  graph: ACT1.graph.clone(),
   currentNodeId: ACT1.startId,
   revealedNodeIds: initialReveal(ACT1),
   hopsTaken: 0,
@@ -104,7 +116,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   rewindCharges: 0,
   grappleUsed: false,
 
-  visitedThisLoop: new Set([ACT1.startId]),
+  ward: wardStart(ACT1.startId),
   loopRepeats: 0,
   dejaVuAt: null,
   cycleWardUsed: false,
@@ -114,10 +126,12 @@ export const useGameStore = create<GameState>((set, get) => ({
   unionFindUsed: false,
   wonFinale: false,
 
-  loadLevel: (level) =>
+  loadLevel: (level) => {
+    // A Torch still burning on the old stage must not reveal chambers on this one.
+    clearTimeout(torchTimer);
     set({
       level,
-      graph: level.graph,
+      graph: level.graph.clone(),
       currentNodeId: level.startId,
       revealedNodeIds: initialReveal(level),
       hopsTaken: 0,
@@ -128,13 +142,15 @@ export const useGameStore = create<GameState>((set, get) => ({
       failReason: null,
       dfsPath: [level.startId],
       rewindCharges: level.rewindCharges ?? 0,
-      visitedThisLoop: new Set([level.startId]),
+      ward: wardStart(level.startId),
       loopRepeats: 0,
       dejaVuAt: null,
+      torchPulseAt: null,
       bridgeActive: false,
       mergeAt: null,
       wonFinale: false,
-    }),
+    });
+  },
 
   canTravelTo: (nodeId) => {
     const { level, graph, currentNodeId, revealedNodeIds, travelAnim, dfsPath, rewindCharges, failed } = get();
@@ -166,7 +182,8 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (level.ability === "dfsGrapple") {
       const parent = dfsPath.length >= 2 ? dfsPath[dfsPath.length - 2] : null;
       isBacktrack = nodeId === parent;
-      isBacktrack ? playRewind() : playCommit();
+      if (isBacktrack) playRewind();
+      else playCommit();
     } else {
       playWhoosh();
     }
@@ -176,7 +193,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   finishTravel: () => {
     const state = get();
-    const { travelAnim, level, hopsTaken, revealedNodeIds, dfsPath, rewindCharges, visitedThisLoop, loopRepeats, runHops, runRewinds, runDejaVu } = state;
+    const { travelAnim, level, currentNodeId, hopsTaken, revealedNodeIds, dfsPath, rewindCharges, ward, loopRepeats, runHops, runRewinds, runDejaVu } = state;
     if (!travelAnim) return;
     const { to, isBacktrack } = travelAnim;
 
@@ -197,6 +214,9 @@ export const useGameStore = create<GameState>((set, get) => ({
         patch.dfsPath = dfsPath.slice(0, -1);
         patch.rewindCharges = rewindCharges - 1;
         patch.runRewinds = runRewinds + 1;
+        // The charge buys the chamber back: it counts as unvisited again, so
+        // a rewind can never leave the player boxed in by their own trail.
+        nextRevealed.delete(currentNodeId);
       } else {
         patch.dfsPath = [...dfsPath, to];
       }
@@ -204,21 +224,18 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     if (level.ability === "cycleWard") {
       patch.cycleWardUsed = true;
-      const isDejaVu = visitedThisLoop.has(to);
-      if (isDejaVu) {
+      const step = wardStep(ward, to);
+      patch.ward = step.state;
+      if (step.dejaVu) {
         patch.dejaVuAt = Date.now();
         patch.loopRepeats = loopRepeats + 1;
         patch.runDejaVu = runDejaVu + 1;
         playDejaVu();
-      } else {
-        const nextLoop = new Set(visitedThisLoop);
-        nextLoop.add(to);
-        patch.visitedThisLoop = nextLoop;
       }
       const threshold = level.loopFailThreshold ?? 3;
       if ((patch.loopRepeats ?? loopRepeats) >= threshold) {
         patch.currentNodeId = level.startId;
-        patch.visitedThisLoop = new Set([level.startId]);
+        patch.ward = wardStart(level.startId);
         patch.loopRepeats = 0;
       }
     }
@@ -250,12 +267,13 @@ export const useGameStore = create<GameState>((set, get) => ({
     if (level.ability === "bfsTorch") {
       set({ torchPulseAt: Date.now(), torchUsed: true });
       playChime();
-      const ring = bfsOneRing(level.graph, currentNodeId);
-      setTimeout(() => {
+      const ring = bfsOneRing(graph, currentNodeId);
+      clearTimeout(torchTimer);
+      torchTimer = setTimeout(() => {
         const next = new Set(get().revealedNodeIds);
         ring.forEach((id) => next.add(id));
         set({ revealedNodeIds: next });
-      }, 420);
+      }, TORCH_REVEAL_MS);
       return;
     }
 
@@ -263,13 +281,14 @@ export const useGameStore = create<GameState>((set, get) => ({
       if (currentNodeId !== level.bridge.a) return;
       const uf = new UnionFind(graph.nodeIds());
       for (const edge of graph.edges) uf.union(edge.a, edge.b);
-      if (uf.connected(level.bridge.a, level.bridge.b)) return;
+      if (unionTrace(uf, level.bridge.a, level.bridge.b).merged === null) return;
 
-      graph.addEdge(level.bridge.a, level.bridge.b);
+      const bridged = graph.clone();
+      bridged.addEdge(level.bridge.a, level.bridge.b);
       const nextRevealed = new Set(revealedNodeIds);
       (level.clusterBIds ?? []).forEach((id) => nextRevealed.add(id));
       playSwell();
-      set({ bridgeActive: true, mergeAt: Date.now(), unionFindUsed: true, revealedNodeIds: nextRevealed });
+      set({ graph: bridged, bridgeActive: true, mergeAt: Date.now(), unionFindUsed: true, revealedNodeIds: nextRevealed });
     }
   },
 
@@ -278,18 +297,20 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   skipLevel: () => {
     const { level } = get();
+    set({ runPractice: true });
     const idx = ACTS.findIndex((a) => a.id === level.id);
     const next = idx >= 0 && idx < ACTS.length - 1 ? ACTS[idx + 1] : null;
     if (next) {
       get().loadLevel(next);
     } else {
       // Last stage (Act V) — skipping it means completing the campaign.
+      clearTimeout(torchTimer);
       set({ won: true, wonFinale: true, failed: false, travelAnim: null });
     }
   },
 
   startRun: () => {
-    set({ screen: "playing", runStartAt: Date.now(), runHops: 0, runRewinds: 0, runDejaVu: 0 });
+    set({ screen: "playing", runStartAt: Date.now(), runHops: 0, runRewinds: 0, runDejaVu: 0, runPractice: false });
     get().loadLevel(ACT1);
   },
 

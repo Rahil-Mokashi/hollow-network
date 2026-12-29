@@ -1037,3 +1037,17 @@
 .continue-btn:hover {
   background: #ffc488;
 }
+
+.practice-badge {
+  font-size: 0.8rem;
+  color: #b8b4a8;
+  border: 1px dashed rgba(184, 180, 168, 0.5);
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+}
+
+.finale-note {
+  font-size: 0.74rem;
+  color: #b8b4a8;
+  margin: 0 0 0.9rem;
+}

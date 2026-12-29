@@ -39,6 +39,14 @@ export class Graph {
   hasEdge(a: string, b: string): boolean {
     return this.neighbors(a).includes(b);
   }
+
+  /** An independent copy: edges added to it never reach the original. */
+  clone(): Graph {
+    const copy = new Graph();
+    for (const node of this.nodes.values()) copy.addNode(node);
+    for (const edge of this.edges) copy.addEdge(edge.a, edge.b, edge.weight);
+    return copy;
+  }
 }
 
 export interface BFSStep {

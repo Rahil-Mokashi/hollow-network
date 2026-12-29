@@ -44,7 +44,44 @@ export function detectCycle(graph: Graph, startId: string): CycleResult {
   );
 }
 
-/** True if entering `nodeId` this step revisits a node already seen in the current loop attempt. */
-export function isDejaVu(visitedThisLoop: Set<string>, nodeId: string): boolean {
-  return visitedThisLoop.has(nodeId);
+/** Order-independent name for an undirected edge. */
+export function edgeKey(a: string, b: string): string {
+  return a < b ? `${a}|${b}` : `${b}|${a}`;
+}
+
+/** What the Cycle Ward remembers about the current loop attempt. */
+export interface WardState {
+  visited: Set<string>;
+  /** The walk with every retraced step cancelled out. Its second-last entry is the walk's parent. */
+  trail: string[];
+  walkedEdges: Set<string>;
+}
+
+export function wardStart(startId: string): WardState {
+  return { visited: new Set([startId]), trail: [startId], walkedEdges: new Set() };
+}
+
+/**
+ * One move of the Cycle Ward, applying the same rule as detectCycle one
+ * step at a time: stepping back to the walk's parent is only retracing, so
+ * it never counts. Any other move into a visited chamber counts when it
+ * closes a cycle, meaning the chamber is still on the current trail or it
+ * was reached through a corridor not walked before.
+ */
+export function wardStep(state: WardState, to: string): { state: WardState; dejaVu: boolean } {
+  const { visited, trail, walkedEdges } = state;
+  const from = trail[trail.length - 1];
+  if (trail.length >= 2 && trail[trail.length - 2] === to) {
+    return { state: { visited, trail: trail.slice(0, -1), walkedEdges }, dejaVu: false };
+  }
+  const key = edgeKey(from, to);
+  const dejaVu = visited.has(to) && (trail.includes(to) || !walkedEdges.has(key));
+  return {
+    state: {
+      visited: new Set(visited).add(to),
+      trail: [...trail, to],
+      walkedEdges: new Set(walkedEdges).add(key),
+    },
+    dejaVu,
+  };
 }

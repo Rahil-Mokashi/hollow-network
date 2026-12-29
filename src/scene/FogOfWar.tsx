@@ -1,17 +1,17 @@
 import { Sparkles } from "@react-three/drei";
 import { useGameStore } from "../game/store";
-import type { LevelDef } from "../game/levels";
+import type { Graph } from "../graph/types";
 
 interface FogOfWarProps {
-  level: LevelDef;
+  graph: Graph;
   excludeIds?: Set<string>;
 }
 
 /** Drifting dust motes over every chamber the player hasn't revealed yet. */
-export function FogOfWar({ level, excludeIds }: FogOfWarProps) {
+export function FogOfWar({ graph, excludeIds }: FogOfWarProps) {
   const revealedNodeIds = useGameStore((s) => s.revealedNodeIds);
 
-  const hiddenNodes = level.graph
+  const hiddenNodes = graph
     .nodeIds()
     .filter((id) => !revealedNodeIds.has(id) && !excludeIds?.has(id));
   if (hiddenNodes.length === 0) return null;
@@ -19,7 +19,7 @@ export function FogOfWar({ level, excludeIds }: FogOfWarProps) {
   return (
     <>
       {hiddenNodes.map((id) => {
-        const node = level.graph.nodes.get(id)!;
+        const node = graph.nodes.get(id)!;
         return (
           <Sparkles
             key={id}

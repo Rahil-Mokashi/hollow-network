@@ -149,7 +149,9 @@ function advanceSearch(set: (partial: Partial<ArchiveState>) => void, get: () =>
     set({ phase: "done" });
     return;
   }
+  const { tree } = get();
   setTimeout(() => {
+    if (get().tree !== tree) return; // the Archive was rebuilt while this waited
     set({ searchIndex: nextIndex, cursorId: get().tree.rootId! });
   }, 900);
 }

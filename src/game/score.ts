@@ -22,10 +22,26 @@ export function computeGrade(hops: number, optimalHops: number): string {
   return "C";
 }
 
-export function loadBestRun(): BestRun | null {
+function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+/**
+ * Reads the stored best run, trusting nothing about its shape. A stored run
+ * with fewer hops than the optimum can only have come from skipping stages
+ * (older versions saved those), so it is ignored. The grade is recomputed,
+ * because older versions graded against an optimum that left out Act V.
+ */
+export function loadBestRun(optimalHops: number): BestRun | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as BestRun) : null;
+    if (!raw) return null;
+    const data: unknown = JSON.parse(raw);
+    if (typeof data !== "object" || data === null) return null;
+    const { hops, timeMs, rewinds, dejaVu } = data as Record<string, unknown>;
+    if (!isCount(hops) || !isCount(timeMs) || !isCount(rewinds) || !isCount(dejaVu)) return null;
+    if (hops < optimalHops) return null;
+    return { hops, optimalHops, timeMs, rewinds, dejaVu, grade: computeGrade(hops, optimalHops) };
   } catch {
     return null;
   }
@@ -39,16 +55,14 @@ function isBetter(a: RunResult, b: BestRun): boolean {
 /** Saves the run as the new best if it beats the stored one (fewer hops, then faster time). */
 export function saveBestRun(result: RunResult): { best: BestRun; isNewBest: boolean } {
   const candidate: BestRun = { ...result, grade: computeGrade(result.hops, result.optimalHops) };
-  const prev = loadBestRun();
-  const isNewBest = !prev || isBetter(result, prev);
-  if (isNewBest) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
-    } catch {
-      /* localStorage unavailable — best-run tracking degrades gracefully to session-only */
-    }
+  const prev = loadBestRun(result.optimalHops);
+  if (prev && !isBetter(result, prev)) return { best: prev, isNewBest: false };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
+  } catch {
+    /* localStorage unavailable — best-run tracking degrades gracefully to session-only */
   }
-  return { best: isNewBest ? candidate : prev, isNewBest };
+  return { best: candidate, isNewBest: true };
 }
 
 export function formatTime(ms: number): string {

@@ -16,7 +16,7 @@ const ENTRIES: { key: string; title: string; body: string; unlocked: (s: ReturnT
   {
     key: "dfs",
     title: "Depth-first search",
-    body: "The Grapple commits you fully down one branch before backtracking — that's \"depth\"-first. Backtracking to where you came from pops your path, exactly like a call stack unwinding.",
+    body: "The Grapple commits you fully down one branch before backtracking — that's \"depth\"-first. Backtracking to where you came from pops your path, like a call stack unwinding. One difference: textbook DFS never re-enters a finished chamber, but here the charge you pay reopens it, so a wrong retreat can be undone.",
     unlocked: (s) => s.grappleUsed,
   },
   {

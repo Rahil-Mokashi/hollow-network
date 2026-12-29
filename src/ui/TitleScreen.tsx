@@ -1,9 +1,9 @@
-import { useGameStore } from "../game/store";
+import { useGameStore, TOTAL_OPTIMAL_HOPS } from "../game/store";
 import { loadBestRun, formatTime } from "../game/score";
 
 export function TitleScreen() {
   const startRun = useGameStore((s) => s.startRun);
-  const best = loadBestRun();
+  const best = loadBestRun(TOTAL_OPTIMAL_HOPS);
 
   return (
     <div className="title-screen">
