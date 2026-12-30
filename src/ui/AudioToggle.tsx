@@ -26,7 +26,7 @@ export function AudioToggle() {
   const changeVolume = useAudioStore((s) => s.changeVolume);
 
   return (
-    <div className="panel audio-toggle">
+    <div className="audio-toggle">
       <button
         className="audio-mute-btn"
         onClick={toggleMute}

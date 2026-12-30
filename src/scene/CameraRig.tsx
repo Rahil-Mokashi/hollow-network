@@ -4,6 +4,7 @@ import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useGameStore } from "../game/store";
+import { useReducedMotion } from "../game/qualityStore";
 import { TRAVEL_DURATION, easeInOutCubic } from "./timing";
 
 const FINALE_DISTANCE = 26;
@@ -15,6 +16,7 @@ export function CameraRig() {
   const wonFinale = useGameStore((s) => s.wonFinale);
   const travelAnim = useGameStore((s) => s.travelAnim);
   const { camera } = useThree();
+  const still = useReducedMotion();
 
   const travelElapsed = useRef(0);
   const trackedAnim = useRef<typeof travelAnim>(null);
@@ -45,7 +47,7 @@ export function CameraRig() {
         // arrival — real locomotion instead of a teleport-and-snap.
         baseTarget = new THREE.Vector3(...fromNode.position).lerp(new THREE.Vector3(...toNode.position), eased);
         followLerp = 0.35;
-        arcLift = Math.sin(eased * Math.PI) * 1.2;
+        arcLift = still ? 0 : Math.sin(eased * Math.PI) * 1.2;
       } else {
         baseTarget = controls.target.clone();
       }
@@ -60,12 +62,12 @@ export function CameraRig() {
 
     // A faint idle breathing drift on the target keeps the frame from ever
     // feeling perfectly locked-off.
-    const driftX = Math.sin(clock.elapsedTime * 0.18) * 0.25;
-    const driftY = Math.sin(clock.elapsedTime * 0.13) * 0.15;
-    controls.target.x += driftX * 0.02;
-    controls.target.y += driftY * 0.02;
+    if (!still) {
+      controls.target.x += Math.sin(clock.elapsedTime * 0.18) * 0.005;
+      controls.target.y += Math.sin(clock.elapsedTime * 0.13) * 0.003;
+    }
 
-    if (wonFinale) {
+    if (wonFinale && !still) {
       const dir = camera.position.clone().sub(controls.target).normalize();
       const desired = controls.target.clone().addScaledVector(dir, FINALE_DISTANCE);
       camera.position.lerp(desired, 0.015);

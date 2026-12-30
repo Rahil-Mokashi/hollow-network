@@ -1,5 +1,6 @@
 import { Sparkles } from "@react-three/drei";
 import { useGameStore } from "../game/store";
+import { useLowQuality, useReducedMotion } from "../game/qualityStore";
 import type { Graph } from "../graph/types";
 
 interface FogOfWarProps {
@@ -10,6 +11,9 @@ interface FogOfWarProps {
 /** Drifting dust motes over every chamber the player hasn't revealed yet. */
 export function FogOfWar({ graph, excludeIds }: FogOfWarProps) {
   const revealedNodeIds = useGameStore((s) => s.revealedNodeIds);
+
+  const low = useLowQuality();
+  const still = useReducedMotion();
 
   const hiddenNodes = graph
     .nodeIds()
@@ -24,10 +28,10 @@ export function FogOfWar({ graph, excludeIds }: FogOfWarProps) {
           <Sparkles
             key={id}
             position={node.position}
-            count={40}
-            scale={3.2}
+            count={low ? 12 : 40}
+            scale={4.6}
             size={2.5}
-            speed={0.25}
+            speed={still ? 0 : 0.25}
             opacity={0.35}
             color="#5a6b78"
           />

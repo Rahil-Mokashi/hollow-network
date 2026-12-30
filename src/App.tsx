@@ -1,11 +1,8 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { EffectComposer, Bloom, Vignette, ChromaticAberration } from "@react-three/postprocessing";
+import { PerformanceMonitor } from "@react-three/drei";
 import { Scene } from "./scene/Scene";
 import { TitleBackdrop } from "./scene/TitleBackdrop";
-import { MazeScene } from "./scene/MazeScene";
-import { ArchiveScene } from "./scene/ArchiveScene";
-import { SortScene } from "./scene/SortScene";
 import { HUD } from "./ui/HUD";
 import { Minimap } from "./ui/Minimap";
 import { FieldNotes } from "./ui/FieldNotes";
@@ -15,11 +12,19 @@ import { MazeUI } from "./ui/MazeUI";
 import { ArchiveUI } from "./ui/ArchiveUI";
 import { SortUI } from "./ui/SortUI";
 import { AudioToggle } from "./ui/AudioToggle";
+import { QualityToggle } from "./ui/QualityToggle";
+import { useQualityStore, useLowQuality, useReducedMotion } from "./game/qualityStore";
 import { useGameStore } from "./game/store";
 import { setAmbientProfile } from "./audio/sound";
 import type { AmbientProfile } from "./audio/sound";
 import type { Ability } from "./game/levels";
 import "./App.css";
+
+// Loaded only when needed: most visits never open every trial, and Low never needs the effects.
+const MazeScene = lazy(() => import("./scene/MazeScene"));
+const ArchiveScene = lazy(() => import("./scene/ArchiveScene"));
+const SortScene = lazy(() => import("./scene/SortScene"));
+const Effects = lazy(() => import("./scene/Effects"));
 
 const CAMERA_BY_SCREEN: Record<string, { position: [number, number, number]; fov: number }> = {
   title: { position: [0, 9, 11], fov: 45 },
@@ -48,6 +53,10 @@ function App() {
   const level = useGameStore((s) => s.level);
   const triggerAbility = useGameStore((s) => s.triggerAbility);
   const dejaVuAt = useGameStore((s) => s.dejaVuAt);
+  const setting = useQualityStore((s) => s.setting);
+  const setAutoLow = useQualityStore((s) => s.setAutoLow);
+  const low = useLowQuality();
+  const still = useReducedMotion();
   const [dejaVuFlash, setDejaVuFlash] = useState(false);
 
   useEffect(() => {
@@ -74,20 +83,26 @@ function App() {
 
   return (
     <div className="app-root">
-      <Canvas key={screen} camera={CAMERA_BY_SCREEN[screen]} dpr={[1, 2]}>
+      <Canvas key={screen} camera={CAMERA_BY_SCREEN[screen]} dpr={low ? 1 : [1, 2]} flat aria-hidden="true">
+        {setting === "auto" && (
+          <PerformanceMonitor
+            flipflops={2}
+            onDecline={() => setAutoLow(true)}
+            onIncline={() => setAutoLow(false)}
+            onFallback={() => setAutoLow(true)}
+          />
+        )}
         {screen === "title" && <TitleBackdrop />}
         {screen === "playing" && <Scene />}
-        {screen === "maze" && <MazeScene />}
-        {screen === "archive" && <ArchiveScene />}
-        {screen === "sort" && <SortScene />}
-        <EffectComposer>
-          <Bloom intensity={1.1} luminanceThreshold={0.15} luminanceSmoothing={0.4} mipmapBlur />
-          <Vignette eskil={false} offset={0.25} darkness={0.65} />
-          <ChromaticAberration offset={dejaVuFlash ? [0.0025, 0.0025] : [0, 0]} />
-        </EffectComposer>
+        <Suspense fallback={null}>
+          {screen === "maze" && <MazeScene />}
+          {screen === "archive" && <ArchiveScene />}
+          {screen === "sort" && <SortScene />}
+        </Suspense>
+        <Suspense fallback={null}>{!low && <Effects aberration={dejaVuFlash && !still} />}</Suspense>
       </Canvas>
 
-      {screen === "playing" && <div className={"deja-vu-overlay" + (dejaVuFlash ? " deja-vu-active" : "")} />}
+      {screen === "playing" && !still && <div className={"deja-vu-overlay" + (dejaVuFlash ? " deja-vu-active" : "")} />}
 
       {screen === "title" && <TitleScreen />}
 
@@ -109,7 +124,10 @@ function App() {
       {screen === "archive" && <ArchiveUI />}
       {screen === "sort" && <SortUI />}
 
-      <AudioToggle />
+      <div className="panel system-bar">
+        <QualityToggle />
+        <AudioToggle />
+      </div>
     </div>
   );
 }

@@ -426,7 +426,7 @@
 .title-scrim {
   position: absolute;
   inset: 0;
-  background: radial-gradient(ellipse at center, rgba(7, 8, 10, 0.55) 0%, rgba(7, 8, 10, 0.88) 75%);
+  background: radial-gradient(ellipse at center, rgba(7, 8, 10, 0.62) 0%, rgba(7, 8, 10, 0.45) 75%);
 }
 
 .title-content {
@@ -890,15 +890,48 @@
   pointer-events: auto;
 }
 
-.audio-toggle {
+.system-bar {
   position: absolute;
   bottom: 1.25rem;
   right: 1.25rem;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 1rem;
   padding: 0.5rem 0.8rem;
   z-index: 20;
+}
+
+.audio-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.quality-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  font-size: 0.72rem;
+  color: #b8b4a8;
+}
+
+.quality-toggle select {
+  font: inherit;
+  color: #ece9e0;
+  background: #14161a;
+  border: 1px solid rgba(184, 180, 168, 0.35);
+  border-radius: 6px;
+  padding: 0.25rem 0.4rem;
+}
+
+.node-label {
+  pointer-events: none;
+  font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #fff3e6;
+  text-shadow: 0 0 4px #000, 0 0 8px #000;
 }
 
 .audio-mute-btn {

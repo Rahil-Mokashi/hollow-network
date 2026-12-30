@@ -1,22 +1,28 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { OrbitControls, Stars } from "@react-three/drei";
+import { Html, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
-import { organicChamberGeometry, corridorCurve } from "./geometry";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { corridorCurve, corridorGeometry, rockGeometry } from "./geometry";
+import { Atmosphere } from "./Atmosphere";
+import { InstancedRocks } from "./InstancedRocks";
+import { LightPool } from "./LightPool";
+import type { LightPoolHandle } from "./LightPool";
+import { createCorridorMaterial, shaderTime } from "./materials";
+import { currentMark } from "./marks";
+import { useOwned } from "./useOwned";
+import { AMBER, AMBER_BRIGHT, RING_NEUTRAL, TEAL, VIOLET } from "./palette";
 import { useArchiveStore } from "../game/archiveStore";
+import { useReducedMotion } from "../game/qualityStore";
 import type { BST } from "../graph/bst";
 import { playHover } from "../audio/sound";
 
 const X_SPACING = 4.2;
 const Z_SPACING = 5.5;
 
-const AMBER = new THREE.Color("#ffb066");
-const AMBER_DIM = new THREE.Color("#c8894a");
 const GOLD_FLASH = new THREE.Color("#fff2c9");
-const VIOLET = new THREE.Color("#b48cff");
-const BASALT = new THREE.Color("#0c0c0e");
-const TEAL = new THREE.Color("#5fd6c4");
+const ONE = new THREE.Vector3(1, 1, 1);
 
 function computeLayout(tree: BST): Map<string, [number, number, number]> {
   const positions = new Map<string, [number, number, number]>();
@@ -39,75 +45,77 @@ function computeLayout(tree: BST): Map<string, [number, number, number]> {
   return positions;
 }
 
-function ArchiveChamber({ id, position, seed }: { id: string; position: [number, number, number]; seed: number }) {
-  const geometry = useMemo(() => organicChamberGeometry(1.35, seed), [seed]);
-  const materialRef = useRef<THREE.MeshStandardMaterial>(null);
-  const lightRef = useRef<THREE.PointLight>(null);
-  const ringRef = useRef<THREE.Mesh>(null);
-  const ringMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
+type Spot = [number, number, number];
 
-  const cursorId = useArchiveStore((s) => s.cursorId);
-  const justPlacedId = useArchiveStore((s) => s.justPlacedId);
-  const justPlacedAt = useArchiveStore((s) => s.justPlacedAt);
+/** The whole tree: one instanced draw for chambers, one merged mesh for corridors, one frame loop. */
+function TreeField({ tree, positions }: { tree: BST; positions: Map<string, Spot> }) {
+  const still = useReducedMotion();
+  const nodes = [...tree.nodes.values()];
+  const pool = useRef<LightPoolHandle>(null);
+  const here = useRef<THREE.Mesh>(null);
 
-  const isCursor = cursorId === id;
-  const isJustPlaced = justPlacedId === id;
+  const built = useOwned(() => {
+    const ids = [...positions.keys()];
+    const at = ids.map((id) => new THREE.Vector3(...positions.get(id)!));
+    const rocks = new InstancedRocks(rockGeometry("boulder", 1.35, 4), ids.length, 9);
+    at.forEach((p, i) => rocks.place(i, p, ONE));
+    const tubes = [...tree.nodes.values()]
+      .filter((n) => n.parent !== null)
+      .map((n) => corridorGeometry(corridorCurve(new THREE.Vector3(...positions.get(n.parent!)!), new THREE.Vector3(...positions.get(n.id)!)), 0.15));
+    const corridors = tubes.length > 0 ? mergeGeometries(tubes)! : new THREE.BufferGeometry();
+    tubes.forEach((t) => t.dispose());
+    const { material } = createCorridorMaterial(TEAL, 0.5, 1);
+    const mark = currentMark(1.95);
+    return {
+      ids, at, rocks, corridors, material, mark,
+      free: () => {
+        rocks.free();
+        corridors.dispose();
+        material.dispose();
+        mark.dispose();
+      },
+    };
+  }, [tree, positions]);
 
-  useFrame(({ clock }) => {
-    if (!materialRef.current || !lightRef.current) return;
-
-    if (isCursor) {
-      const pulse = 0.75 + Math.sin(clock.elapsedTime * 2.4) * 0.25;
-      materialRef.current.emissive.copy(AMBER);
-      materialRef.current.emissiveIntensity = pulse;
-      lightRef.current.intensity = 2.0 * pulse;
-      lightRef.current.color.copy(AMBER);
-      if (ringRef.current && ringMaterialRef.current) {
-        ringRef.current.visible = true;
-        ringRef.current.rotation.z = clock.elapsedTime * 0.6;
-        ringMaterialRef.current.opacity = 0.85;
-      }
-    } else {
-      materialRef.current.emissive.copy(AMBER_DIM);
-      materialRef.current.emissiveIntensity = 0.5;
-      lightRef.current.intensity = 0.8;
-      lightRef.current.color.copy(AMBER_DIM);
-      if (ringRef.current) ringRef.current.visible = false;
-    }
-
-    if (isJustPlaced && justPlacedAt !== null) {
-      const age = Date.now() - justPlacedAt;
+  useFrame((_, delta) => {
+    if (!still) shaderTime.value += delta;
+    const time = shaderTime.value;
+    const { cursorId, justPlacedId, justPlacedAt } = useArchiveStore.getState();
+    const color = new THREE.Color();
+    built.ids.forEach((id, i) => {
+      const current = id === cursorId;
+      color.copy(current ? AMBER_BRIGHT : AMBER);
+      let intensity = current ? 1.35 + Math.sin(time * 2.4) * 0.25 : 0.75;
+      const age = id === justPlacedId && justPlacedAt !== null && !still ? Date.now() - justPlacedAt : Infinity;
       if (age < 500) {
-        const flash = 1 - age / 500;
-        materialRef.current.emissive.lerp(GOLD_FLASH, flash);
-        materialRef.current.emissiveIntensity += flash * 1.2;
+        color.lerp(GOLD_FLASH, 1 - age / 500);
+        intensity += (1 - age / 500) * 1.4;
       }
-    }
+      built.rocks.setGlow(i, color, intensity);
+      if (!current) return;
+      here.current?.position.copy(built.at[i]);
+      if (here.current) here.current.rotation.y = time * 0.6;
+      pool.current?.assign([{ position: built.at[i].clone().add(new THREE.Vector3(0, 2.4, 0.8)), color, intensity: 24 }]);
+    });
   });
 
   return (
-    <group position={position}>
-      <mesh geometry={geometry}>
-        <meshStandardMaterial ref={materialRef} color={BASALT} roughness={0.85} metalness={0.1} emissive={AMBER_DIM} />
+    <>
+      <LightPool ref={pool} />
+      <primitive object={built.rocks} raycast={() => {}} />
+      {nodes.length > 1 && <mesh geometry={built.corridors} material={built.material} />}
+      <mesh ref={here} geometry={built.mark}>
+        <meshBasicMaterial color={RING_NEUTRAL} />
       </mesh>
-      <pointLight ref={lightRef} distance={8} decay={2} />
-      <mesh ref={ringRef} rotation={[Math.PI / 2, 0, 0]} visible={false}>
-        <torusGeometry args={[1.75, 0.045, 8, 40]} />
-        <meshBasicMaterial ref={ringMaterialRef} color="#f0ede4" transparent opacity={0} />
-      </mesh>
-    </group>
-  );
-}
-
-function Edge({ from, to }: { from: [number, number, number]; to: [number, number, number] }) {
-  const geometry = useMemo(() => {
-    const curve = corridorCurve(new THREE.Vector3(...from), new THREE.Vector3(...to));
-    return new THREE.TubeGeometry(curve, 16, 0.14, 8, false);
-  }, [from, to]);
-  return (
-    <mesh geometry={geometry}>
-      <meshStandardMaterial color="#141618" roughness={0.9} emissive={TEAL} emissiveIntensity={0.4} />
-    </mesh>
+      {nodes.map((n) => {
+        const [x, y, z] = positions.get(n.id)!;
+        return (
+          <Html key={n.id} position={[x, y + 2, z]} center zIndexRange={[5, 0]} className="node-label">
+            {n.value}
+          </Html>
+        );
+      })}
+    </>
   );
 }
 
@@ -169,58 +177,26 @@ function ArchiveCamera({ target }: { target: THREE.Vector3 }) {
   );
 }
 
-export function ArchiveScene() {
+export default function ArchiveScene() {
   const tree = useArchiveStore((s) => s.tree);
   const cursorId = useArchiveStore((s) => s.cursorId);
-  const version = useArchiveStore((s) => s.version); // tree mutates in place; this forces layout to recompute
+  const size = useArchiveStore((s) => s.tree.nodes.size); // the tree grows in place, so its size is the change signal
 
-  const positions = useMemo(() => computeLayout(tree), [tree, version]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const positions = useMemo(() => computeLayout(tree), [tree, size]);
+  useEffect(() => () => void (document.body.style.cursor = "default"), []);
 
-  const edges = useMemo(() => {
-    const list: { from: [number, number, number]; to: [number, number, number] }[] = [];
-    for (const node of tree.nodes.values()) {
-      const from = positions.get(node.id);
-      if (!from) continue;
-      if (node.left) {
-        const to = positions.get(node.left);
-        if (to) list.push({ from, to });
-      }
-      if (node.right) {
-        const to = positions.get(node.right);
-        if (to) list.push({ from, to });
-      }
-    }
-    return list;
-  }, [tree, positions]);
-
-  const cursorPos = positions.get(cursorId) ?? [0, 0, 0];
+  const [cx, , cz] = positions.get(cursorId) ?? [0, 0, 0];
   const cursorNode = tree.nodes.get(cursorId);
-
-  const ghostSlots: { position: [number, number, number]; direction: "left" | "right" }[] = [];
-  if (cursorNode) {
-    const [cx, , cz] = cursorPos as [number, number, number];
-    if (cursorNode.left === null) ghostSlots.push({ position: [cx - X_SPACING / 2, 0, cz + Z_SPACING], direction: "left" });
-    if (cursorNode.right === null) ghostSlots.push({ position: [cx + X_SPACING / 2, 0, cz + Z_SPACING], direction: "right" });
-  }
+  const target = useMemo(() => new THREE.Vector3(cx, 0, cz), [cx, cz]);
 
   return (
     <>
-      <color attach="background" args={["#08070a"]} />
-      <fog attach="fog" args={["#08070a", 20, 55]} />
-      <ambientLight intensity={0.16} color="#4a3560" />
-      <Stars radius={80} depth={50} count={2200} factor={2.2} saturation={0} fade speed={0.3} />
-
-      <ArchiveCamera target={new THREE.Vector3(...cursorPos)} />
-
-      {[...tree.nodes.values()].map((node, i) => (
-        <ArchiveChamber key={node.id} id={node.id} position={positions.get(node.id)!} seed={i + 1} />
-      ))}
-      {edges.map((e, i) => (
-        <Edge key={i} from={e.from} to={e.to} />
-      ))}
-      {ghostSlots.map((slot, i) => (
-        <GhostSlot key={i} position={slot.position} direction={slot.direction} />
-      ))}
+      <Atmosphere air="#08070a" sky="#8a7898" floor="#5a3f6a" fog={[22, 60]} />
+      <ArchiveCamera target={target} />
+      <TreeField tree={tree} positions={positions} />
+      {cursorNode?.left === null && <GhostSlot position={[cx - X_SPACING / 2, 0, cz + Z_SPACING]} direction="left" />}
+      {cursorNode?.right === null && <GhostSlot position={[cx + X_SPACING / 2, 0, cz + Z_SPACING]} direction="right" />}
     </>
   );
 }
