@@ -878,6 +878,8 @@
 .col-center {
   grid-area: center;
   display: grid;
+  grid-template-columns: minmax(0, auto);
+  justify-content: center;
   place-items: center;
   min-height: 0;
 }
