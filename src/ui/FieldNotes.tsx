@@ -1,3 +1,4 @@
+import { Panel } from "./Shell";
 import { useGameStore } from "../game/store";
 
 const ENTRIES: { key: string; title: string; body: string; unlocked: (s: ReturnType<typeof useGameStore.getState>) => boolean }[] = [
@@ -38,14 +39,13 @@ export function FieldNotes() {
   const unlocked = ENTRIES.filter((e) => e.unlocked(state));
 
   return (
-    <div className="panel field-notes">
-      <div className="panel-label">Field Notes</div>
-      {unlocked.map((entry) => (
+    <Panel title="Field notes" className="field-notes">
+      {[...unlocked].reverse().map((entry) => (
         <div key={entry.key} className="note-entry">
           <div className="note-title">{entry.title}</div>
           <p>{entry.body}</p>
         </div>
       ))}
-    </div>
+    </Panel>
   );
 }

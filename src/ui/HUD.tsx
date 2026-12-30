@@ -1,4 +1,10 @@
 import { useEffect, useState } from "react";
+import { Shell, Panel } from "./Shell";
+import { ChamberNav } from "./ChamberNav";
+import { LiveRegion } from "./LiveRegion";
+import { Minimap } from "./Minimap";
+import { AlgorithmTrace } from "./AlgorithmTrace";
+import { FieldNotes } from "./FieldNotes";
 import { useGameStore, ACTS, nextActAfter, TOTAL_OPTIMAL_HOPS } from "../game/store";
 import { saveBestRun, computeGrade, formatTime, type BestRun } from "../game/score";
 
@@ -16,6 +22,7 @@ function FinaleSummary() {
   const enterMaze = useGameStore((s) => s.enterMaze);
   const enterArchive = useGameStore((s) => s.enterArchive);
   const enterSort = useGameStore((s) => s.enterSort);
+  const enterBreaker = useGameStore((s) => s.enterBreaker);
 
   const runPractice = useGameStore((s) => s.runPractice);
   const [timeMs] = useState(() => (runStartAt ? Date.now() - runStartAt : 0));
@@ -44,7 +51,7 @@ function FinaleSummary() {
   }
 
   return (
-    <div className="panel finale-banner">
+    <div className="panel finale-banner" role="dialog" aria-label="Campaign complete">
       <div className="finale-title">The Hollow Network — Complete</div>
       <div className="finale-body">
         Two networks, once separate, now one. Every chamber you crossed was a real
@@ -97,7 +104,7 @@ function FinaleSummary() {
       </ul>
 
       <div className="finale-actions">
-        <button className="continue-btn" onClick={copyResults}>
+        <button className="continue-btn" onClick={copyResults} autoFocus>
           {copied ? "Copied" : "Copy Results"}
         </button>
         <button className="continue-btn continue-btn-secondary" onClick={returnToTitle}>
@@ -106,6 +113,9 @@ function FinaleSummary() {
       </div>
 
       <div className="bonus-trial-row">
+        <button className="maze-trial-btn breaker-trial-btn" onClick={enterBreaker}>
+          The Breaker: beat the algorithms →
+        </button>
         <button className="maze-trial-btn" onClick={enterMaze}>
           Bonus Trial: The Maze (A*) →
         </button>
@@ -136,43 +146,34 @@ export function HUD() {
   const failed = useGameStore((s) => s.failed);
   const failReason = useGameStore((s) => s.failReason);
   const skipLevel = useGameStore((s) => s.skipLevel);
+  const bridgeActive = useGameStore((s) => s.bridgeActive);
 
   const showAbilityButton = level.ability === "bfsTorch" || level.ability === "unionFindKey";
-  const unionReady = level.ability === "unionFindKey" && level.bridge && currentNodeId === level.bridge.a;
+  const unionReady = level.ability === "unionFindKey" && level.bridge && currentNodeId === level.bridge.a && !bridgeActive;
   const next = nextActAfter(level.id);
 
-  return (
+  const stageIndex = ACTS.findIndex((a) => a.id === level.id);
+
+  const left = (
     <>
-      <div className="panel top-bar">
-        <div>
-          <div className="level-title">{level.title}</div>
-          <div className="briefing">{level.briefing}</div>
-        </div>
-        <div className="top-bar-right">
-          {optimalHops !== null && (
-            <div className="hop-counter">
-              <span className="hop-value">{hopsTaken}</span>
-              <span className="hop-sep">/</span>
-              <span className="hop-optimal">{optimalHops} hops (best)</span>
-              {level.moveBudget && (
-                <span className={"budget-remaining" + (level.moveBudget - hopsTaken <= 2 ? " budget-low" : "")}>
-                  {" "}
-                  · {Math.max(level.moveBudget - hopsTaken, 0)} left before failure
-                </span>
-              )}
-            </div>
-          )}
-          <div className="act-pips">
-            {ACTS.map((act) => (
-              <span
-                key={act.id}
-                className={
-                  "pip" +
-                  (act.id === level.id ? " pip-current" : "") +
-                  (ACTS.findIndex((a) => a.id === act.id) < ACTS.findIndex((a) => a.id === level.id) ? " pip-done" : "")
-                }
-                title={act.title}
-              />
+      <Panel title={level.title} className="stage-panel" tuckAway={false}>
+        <p className="briefing">{level.briefing}</p>
+        {optimalHops !== null && (
+          <p className="hop-counter">
+            <span className="hop-value">{hopsTaken}</span> hops taken, {optimalHops} is the fewest possible
+            {level.moveBudget && (
+              <span className={"budget-remaining" + (level.moveBudget - hopsTaken <= 2 ? " budget-low" : "")}>
+                {" "}· {Math.max(level.moveBudget - hopsTaken, 0)} left before failure
+              </span>
+            )}
+          </p>
+        )}
+        {level.ability === "dfsGrapple" && <Lanterns label="Rewind charges" lit={rewindCharges} total={level.rewindCharges ?? 0} />}
+        {level.ability === "cycleWard" && <Lanterns label="Loops lost" lit={loopRepeats} total={level.loopFailThreshold ?? 3} warn />}
+        <div className="stage-footer">
+          <div className="act-pips" role="img" aria-label={`Stage ${stageIndex + 1} of ${ACTS.length}`}>
+            {ACTS.map((act, i) => (
+              <span key={act.id} className={"pip" + (i === stageIndex ? " pip-current" : i < stageIndex ? " pip-done" : "")} title={act.title} />
             ))}
           </div>
           {!won && !failed && (
@@ -181,70 +182,73 @@ export function HUD() {
             </button>
           )}
         </div>
-      </div>
-
-      {level.ability === "dfsGrapple" && (
-        <div className="panel lantern-strip">
-          <span className="panel-label">Rewind Charges</span>
-          <div className="lanterns">
-            {Array.from({ length: level.rewindCharges ?? 0 }).map((_, i) => (
-              <span key={i} className={"lantern" + (i < rewindCharges ? " lantern-lit" : "")} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {level.ability === "cycleWard" && (
-        <div className="panel lantern-strip">
-          <span className="panel-label">Loops Lost</span>
-          <div className="lanterns">
-            {Array.from({ length: level.loopFailThreshold ?? 3 }).map((_, i) => (
-              <span key={i} className={"lantern lantern-warn" + (i < loopRepeats ? " lantern-lit" : "")} />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {showAbilityButton && !won && !failed && (
-        <button
-          className="ability-btn"
-          onClick={triggerAbility}
-          disabled={!!travelAnim || (level.ability === "unionFindKey" && !unionReady)}
-        >
-          <span className="ability-key">E</span> {ABILITY_LABEL[level.ability]}
-          {level.ability === "unionFindKey" && !unionReady ? " (reach the Pylon)" : ""}
-        </button>
-      )}
-
-      {failed && (
-        <div className="panel fail-banner">
-          <div className="fail-title">{failReason === "budget" ? "Out of moves" : "Stranded"}</div>
-          <div className="fail-body">
-            {failReason === "budget"
-              ? `You ran out of moves before reaching the goal. The optimal route was only ${optimalHops} hops.`
-              : "No legal move remains — every rewind charge is spent and the only way forward is blocked. This chamber can't be escaped from here."}
-          </div>
-          <button className="continue-btn fail-retry-btn" onClick={restartLevel}>
-            Retry
-          </button>
-        </div>
-      )}
-
-      {won && !wonFinale && (
-        <div className="panel win-banner">
-          <div className="win-title">{level.goalId ? "Chamber reached" : "Cleared"}</div>
-          <div className="win-body">
-            {optimalHops !== null
-              ? `You reached the goal in ${hopsTaken} hop${hopsTaken === 1 ? "" : "s"}. Optimal was ${optimalHops}.`
-              : "Onward."}
-          </div>
-          <button className="continue-btn" onClick={() => (next ? advanceToLevel(next) : restartLevel())}>
-            {next ? `Continue to ${next.title}` : "Replay"}
-          </button>
-        </div>
-      )}
-
-      {wonFinale && <FinaleSummary />}
+      </Panel>
+      {!won && !failed && <ChamberNav />}
     </>
+  );
+
+  const right = (
+    <>
+      <Minimap />
+      <AlgorithmTrace />
+      <FieldNotes />
+    </>
+  );
+
+  const bottom = showAbilityButton && !won && !failed && (
+    <button className="ability-btn" onClick={triggerAbility} disabled={!!travelAnim || (level.ability === "unionFindKey" && !unionReady)}>
+      <kbd>E</kbd> {ABILITY_LABEL[level.ability]}
+      {level.ability === "unionFindKey" && !unionReady ? (bridgeActive ? " (used)" : " (reach the Pylon)") : ""}
+    </button>
+  );
+
+  let center = null;
+  if (wonFinale) center = <FinaleSummary />;
+  else if (failed) {
+    center = (
+      <div className="panel fail-banner" role="dialog" aria-label="Stage failed">
+        <div className="fail-title">{failReason === "budget" ? "Out of moves" : "Stranded"}</div>
+        <div className="fail-body">
+          {failReason === "budget"
+            ? `You ran out of moves before reaching the goal. The shortest route is only ${optimalHops} hops.`
+            : "No legal move remains. Every rewind charge is spent and this chamber is a dead end."}
+        </div>
+        <button className="continue-btn fail-retry-btn" onClick={restartLevel} autoFocus>
+          Retry
+        </button>
+      </div>
+    );
+  } else if (won) {
+    center = (
+      <div className="panel win-banner" role="dialog" aria-label="Stage complete">
+        <div className="win-title">Chamber reached</div>
+        <div className="win-body">
+          You reached the goal in {hopsTaken} hop{hopsTaken === 1 ? "" : "s"}. The fewest possible is {optimalHops}.
+        </div>
+        <button className="continue-btn" onClick={() => (next ? advanceToLevel(next) : restartLevel())} autoFocus>
+          {next ? `Continue to ${next.title}` : "Replay"}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <LiveRegion />
+      <Shell left={left} right={right} center={center} bottom={bottom} />
+    </>
+  );
+}
+
+function Lanterns({ label, lit, total, warn = false }: { label: string; lit: number; total: number; warn?: boolean }) {
+  return (
+    <div className="lantern-strip" role="img" aria-label={`${label}: ${lit} of ${total}`}>
+      <span>{label}</span>
+      <div className="lanterns">
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={"lantern" + (warn ? " lantern-warn" : "") + (i < lit ? " lantern-lit" : "")} />
+        ))}
+      </div>
+    </div>
   );
 }

@@ -1,3 +1,4 @@
+import { Panel } from "./Shell";
 import { useMemo } from "react";
 import { useGameStore } from "../game/store";
 import { bfsOneRing } from "../graph/bfs";
@@ -43,10 +44,7 @@ export function AlgorithmTrace() {
   }, [level, graph]);
 
   return (
-    <div className="panel algo-trace">
-      <div className="panel-label">
-        Algorithm Trace <span className="live-dot" />
-      </div>
+    <Panel title={<>Algorithm trace <span className="live-dot" /></>} className="algo-trace">
       <div className="trace-line">
         <span className="trace-key">bfsOneRing(graph, "{currentNodeId}")</span>
         <span className="trace-val">{listLiteral(oneRing)}</span>
@@ -102,6 +100,6 @@ export function AlgorithmTrace() {
           </div>
         </>
       )}
-    </div>
+    </Panel>
   );
 }

@@ -1,3 +1,4 @@
+import { Shell, Panel } from "./Shell";
 import { useEffect, useState } from "react";
 import { useMazeStore, MAZE_ANIM_DURATION_MS } from "../game/mazeStore";
 import { MAZE_TRIALS } from "../game/maze";
@@ -55,19 +56,16 @@ export function MazeUI() {
   const manhattanCount = comparisonCounts.manhattan;
 
   return (
-    <div className="ui-layer">
-      <div className="panel top-bar maze-top-bar">
-        <div>
-          <div className="level-title">Bonus Trial — The Maze ({trial.label})</div>
-          <div className="briefing">
-            Three ways to search the same maze: no guess at all (Dijkstra), a tight guess
-            (Manhattan), and a looser one (Euclidean). Watch how much the guess is worth.
-          </div>
-        </div>
-      </div>
-
-      <div className="panel maze-controls">
-        <span className="panel-label">Strategy</span>
+    <Shell
+      left={
+        <>
+          <Panel title={`The Maze (${trial.label})`} className="stage-panel" tuckAway={false}>
+            <p className="briefing">
+              Three ways to search the same maze: no guess at all (Dijkstra), a tight guess (Manhattan), and a looser
+              one (Euclidean). Watch how much the guess is worth.
+            </p>
+          </Panel>
+          <Panel title="Strategy" tuckAway={false}>
         <div className="heuristic-toggle heuristic-toggle-3">
           {STRATEGIES.map((h) => (
             <button
@@ -82,12 +80,12 @@ export function MazeUI() {
         <button className="replay-btn" onClick={replay}>
           ↺ Replay solve
         </button>
-      </div>
-
-      <div className="panel algo-trace maze-trace">
-        <div className="panel-label">
-          Search Trace <span className="live-dot" />
-        </div>
+          </Panel>
+        </>
+      }
+      right={
+        <>
+          <Panel title={<>Search trace <span className="live-dot" /></>} className="algo-trace">
         <div className="trace-line">
           <span className="trace-key">f(n) = g(n) + h(n)</span>
           <span className="trace-val">
@@ -107,10 +105,8 @@ export function MazeUI() {
           <span className="trace-key">path length</span>
           <span className="trace-val">{pathLength ?? "—"}</span>
         </div>
-      </div>
-
-      <div className="panel maze-comparison">
-        <span className="panel-label">Strategy Comparison</span>
+          </Panel>
+          <Panel title="Strategy comparison">
         {STRATEGIES.map((s) => {
           const count = comparisonCounts[s];
           return (
@@ -136,9 +132,11 @@ export function MazeUI() {
             shortest path.
           </p>
         )}
-      </div>
-
-      <div className="maze-bottom-actions">
+          </Panel>
+        </>
+      }
+      bottom={
+        <>
         {allRun && hasNextTrial && (
           <button className="continue-btn maze-next-btn" onClick={advanceTrial}>
             {MAZE_TRIALS[trialIndex + 1].label}: a bigger maze →
@@ -153,7 +151,8 @@ export function MazeUI() {
         <button className="continue-btn continue-btn-secondary maze-finish-btn" onClick={returnToTitle}>
           Return to Title
         </button>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

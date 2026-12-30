@@ -1,3 +1,5 @@
+import { Shell, Panel } from "./Shell";
+import { isForControl } from "./keys";
 import { useEffect, useState } from "react";
 import { useArchiveStore, INSERT_QUEUE, SEARCH_TARGETS } from "../game/archiveStore";
 import { useGameStore } from "../game/store";
@@ -52,17 +54,25 @@ export function ArchiveUI() {
         ? "Same rule, now used to find a value instead of place one — walk left or right by comparison until you land on it, or run out of tree."
         : "Every value went in, and every search walked the same rule. In-order left-to-right always reads out sorted — that's not a coincidence, it's the whole structure.";
 
-  return (
-    <div className="ui-layer">
-      <div className="panel top-bar archive-top-bar">
-        <div>
-          <div className="level-title">{title}</div>
-          <div className="briefing">{briefing}</div>
-        </div>
-      </div>
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (isForControl(e) || e.repeat) return;
+      if (e.key === "ArrowLeft") chooseDirection("left");
+      if (e.key === "ArrowRight") chooseDirection("right");
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [chooseDirection]);
 
-      {(phase === "insert" || phase === "search") && cursorValue !== null && target !== null && (
-        <div className="panel archive-prompt">
+  return (
+    <Shell
+      left={
+        <>
+          <Panel title={title} className="stage-panel" tuckAway={false}>
+            <p className="briefing">{briefing}</p>
+          </Panel>
+          {(phase === "insert" || phase === "search") && cursorValue !== null && target !== null && (
+            <Panel title="Compare" className="archive-prompt" tuckAway={false}>
           <div className="archive-compare">
             <span className="archive-target">{target}</span>
             <span className="archive-vs">vs</span>
@@ -76,18 +86,19 @@ export function ArchiveUI() {
           </div>
           <div className="archive-buttons">
             <button className="archive-dir-btn" onClick={() => chooseDirection("left")}>
-              ← Left
+              <kbd>←</kbd> Left
             </button>
             <button className="archive-dir-btn" onClick={() => chooseDirection("right")}>
-              Right →
+              Right <kbd>→</kbd>
             </button>
           </div>
           {notFoundFlash && <div className="archive-not-found">{target} isn't in the tree — search correctly ends here.</div>}
-        </div>
-      )}
-
-      <div className="panel archive-progress">
-        <span className="panel-label">{phase === "insert" ? "Still to insert" : "Search targets"}</span>
+            </Panel>
+          )}
+        </>
+      }
+      right={
+        <Panel title={phase === "insert" ? "Still to insert" : "Search targets"} tuckAway={false}>
         {phase === "insert" && (
           <div className="archive-queue">
             {INSERT_QUEUE.map((v, i) => (
@@ -107,10 +118,11 @@ export function ArchiveUI() {
           </div>
         )}
         <div className="archive-mistakes">Mistakes: {mistakes}</div>
-      </div>
-
-      {phase === "done" && (
-        <div className="panel archive-done-banner">
+        </Panel>
+      }
+      center={
+        phase === "done" && (
+          <div className="panel archive-done-banner">
           <div className="finale-title">Archive Complete</div>
           <div className="finale-body">
             {mistakes === 0
@@ -132,12 +144,14 @@ export function ArchiveUI() {
               Try SortCraft
             </button>
           </div>
-        </div>
-      )}
-
-      <button className="continue-btn continue-btn-secondary archive-finish-btn" onClick={returnToTitle}>
-        Return to Title
-      </button>
-    </div>
+          </div>
+        )
+      }
+      bottom={
+        <button className="continue-btn continue-btn-secondary" onClick={returnToTitle}>
+          Return to Title
+        </button>
+      }
+    />
   );
 }

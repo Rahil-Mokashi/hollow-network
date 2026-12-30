@@ -176,7 +176,7 @@ export function playHover(): void {
 // and detune, so the world has a different "key" depending on which ability
 // is active without ever feeling like a track change.
 
-export type AmbientProfile = "title" | "entrance" | "bfs" | "dfs" | "cycle" | "unionfind" | "maze" | "archive" | "sort";
+export type AmbientProfile = "title" | "entrance" | "bfs" | "dfs" | "cycle" | "unionfind" | "maze" | "archive" | "sort" | "breaker";
 
 const PROFILE_TONE: Record<AmbientProfile, { base: number; detune: number }> = {
   title: { base: 55, detune: 1.5 },
@@ -188,6 +188,7 @@ const PROFILE_TONE: Record<AmbientProfile, { base: number; detune: number }> = {
   maze: { base: 52, detune: 2.4 },
   archive: { base: 63, detune: 1.6 },
   sort: { base: 69, detune: 2.2 },
+  breaker: { base: 46, detune: 2.8 },
 };
 
 interface AmbientHandle {

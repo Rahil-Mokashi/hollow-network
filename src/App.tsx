@@ -4,17 +4,16 @@ import { PerformanceMonitor } from "@react-three/drei";
 import { Scene } from "./scene/Scene";
 import { TitleBackdrop } from "./scene/TitleBackdrop";
 import { HUD } from "./ui/HUD";
-import { Minimap } from "./ui/Minimap";
-import { FieldNotes } from "./ui/FieldNotes";
-import { AlgorithmTrace } from "./ui/AlgorithmTrace";
 import { TitleScreen } from "./ui/TitleScreen";
 import { MazeUI } from "./ui/MazeUI";
 import { ArchiveUI } from "./ui/ArchiveUI";
 import { SortUI } from "./ui/SortUI";
-import { AudioToggle } from "./ui/AudioToggle";
-import { QualityToggle } from "./ui/QualityToggle";
+import { BreakerUI } from "./ui/BreakerUI";
+import { isForControl } from "./ui/keys";
 import { useQualityStore, useLowQuality, useReducedMotion } from "./game/qualityStore";
 import { useGameStore } from "./game/store";
+import { useBreakerStore } from "./game/breakerStore";
+import { isChallengeHash } from "./game/challengeLink";
 import { setAmbientProfile } from "./audio/sound";
 import type { AmbientProfile } from "./audio/sound";
 import type { Ability } from "./game/levels";
@@ -24,6 +23,7 @@ import "./App.css";
 const MazeScene = lazy(() => import("./scene/MazeScene"));
 const ArchiveScene = lazy(() => import("./scene/ArchiveScene"));
 const SortScene = lazy(() => import("./scene/SortScene"));
+const BreakerScene = lazy(() => import("./scene/BreakerScene"));
 const Effects = lazy(() => import("./scene/Effects"));
 
 const CAMERA_BY_SCREEN: Record<string, { position: [number, number, number]; fov: number }> = {
@@ -32,6 +32,7 @@ const CAMERA_BY_SCREEN: Record<string, { position: [number, number, number]; fov
   maze: { position: [0, 24, 20], fov: 50 },
   archive: { position: [0, 12, 16], fov: 48 },
   sort: { position: [0, 9, 14], fov: 48 },
+  breaker: { position: [0, 21, 17], fov: 46 },
 };
 
 const ABILITY_TO_PROFILE: Record<Ability, AmbientProfile> = {
@@ -44,7 +45,7 @@ const ABILITY_TO_PROFILE: Record<Ability, AmbientProfile> = {
 
 function resolveAmbientProfile(screen: string, ability: Ability): AmbientProfile {
   if (screen === "playing") return ABILITY_TO_PROFILE[ability];
-  if (screen === "maze" || screen === "archive" || screen === "sort") return screen;
+  if (screen === "maze" || screen === "archive" || screen === "sort" || screen === "breaker") return screen;
   return "title";
 }
 
@@ -62,13 +63,24 @@ function App() {
   useEffect(() => {
     if (screen !== "playing") return;
     function onKeyDown(e: KeyboardEvent) {
-      if ((e.key === "e" || e.key === "E") && level.ability !== "none" && level.ability !== "dfsGrapple" && level.ability !== "cycleWard") {
-        triggerAbility();
-      }
+      if (!isForControl(e) && !e.repeat && e.key.toLowerCase() === "e") triggerAbility();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [screen, level, triggerAbility]);
+  }, [screen, triggerAbility]);
+
+  useEffect(() => {
+    function openChallenge() {
+      if (!isChallengeHash(window.location.hash)) return;
+      useBreakerStore.getState().openLink(window.location.hash);
+      useGameStore.getState().enterBreaker();
+      // The hash has done its job. Clearing it lets the same link be opened again.
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+    openChallenge();
+    window.addEventListener("hashchange", openChallenge);
+    return () => window.removeEventListener("hashchange", openChallenge);
+  }, []);
 
   useEffect(() => {
     if (dejaVuAt === null) return;
@@ -98,6 +110,7 @@ function App() {
           {screen === "maze" && <MazeScene />}
           {screen === "archive" && <ArchiveScene />}
           {screen === "sort" && <SortScene />}
+          {screen === "breaker" && <BreakerScene />}
         </Suspense>
         <Suspense fallback={null}>{!low && <Effects aberration={dejaVuFlash && !still} />}</Suspense>
       </Canvas>
@@ -106,28 +119,11 @@ function App() {
 
       {screen === "title" && <TitleScreen />}
 
-      {screen === "playing" && (
-        <div className="ui-layer">
-          <HUD />
-          <div className="side-panels">
-            <Minimap />
-            <AlgorithmTrace />
-            <FieldNotes />
-          </div>
-          <div className="panel controls-hint">
-            Click a lit chamber to travel · <span className="ability-key">E</span> to use an ability
-          </div>
-        </div>
-      )}
-
+      {screen === "playing" && <HUD />}
       {screen === "maze" && <MazeUI />}
       {screen === "archive" && <ArchiveUI />}
       {screen === "sort" && <SortUI />}
-
-      <div className="panel system-bar">
-        <QualityToggle />
-        <AudioToggle />
-      </div>
+      {screen === "breaker" && <BreakerUI />}
     </div>
   );
 }

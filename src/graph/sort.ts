@@ -3,6 +3,8 @@ export type SortStepType = "compare" | "swap" | "write";
 export interface SortStep {
   type: SortStepType;
   indices: number[];
+  /** The values involved. Mid-merge, a compared value may already be overwritten in `array`. */
+  values: number[];
   array: number[];
 }
 
@@ -23,11 +25,11 @@ export function bubbleSort(input: number[]): SortResult {
   for (let i = 0; i < arr.length - 1; i++) {
     for (let j = 0; j < arr.length - 1 - i; j++) {
       comparisons++;
-      steps.push({ type: "compare", indices: [j, j + 1], array: [...arr] });
+      steps.push({ type: "compare", indices: [j, j + 1], values: [arr[j], arr[j + 1]], array: [...arr] });
       if (arr[j] > arr[j + 1]) {
         [arr[j], arr[j + 1]] = [arr[j + 1], arr[j]];
         writes++;
-        steps.push({ type: "swap", indices: [j, j + 1], array: [...arr] });
+        steps.push({ type: "swap", indices: [j, j + 1], values: [arr[j + 1], arr[j]], array: [...arr] });
       }
     }
   }
@@ -52,7 +54,7 @@ export function mergeSort(input: number[]): SortResult {
 
     while (i < left.length && j < right.length) {
       comparisons++;
-      steps.push({ type: "compare", indices: [lo + i, mid + 1 + j], array: [...arr] });
+      steps.push({ type: "compare", indices: [lo + i, mid + 1 + j], values: [left[i], right[j]], array: [...arr] });
       if (left[i] <= right[j]) {
         arr[k] = left[i];
         i++;
@@ -61,20 +63,20 @@ export function mergeSort(input: number[]): SortResult {
         j++;
       }
       writes++;
-      steps.push({ type: "write", indices: [k], array: [...arr] });
+      steps.push({ type: "write", indices: [k], values: [arr[k]], array: [...arr] });
       k++;
     }
     while (i < left.length) {
       arr[k] = left[i];
       writes++;
-      steps.push({ type: "write", indices: [k], array: [...arr] });
+      steps.push({ type: "write", indices: [k], values: [arr[k]], array: [...arr] });
       i++;
       k++;
     }
     while (j < right.length) {
       arr[k] = right[j];
       writes++;
-      steps.push({ type: "write", indices: [k], array: [...arr] });
+      steps.push({ type: "write", indices: [k], values: [arr[k]], array: [...arr] });
       j++;
       k++;
     }

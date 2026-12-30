@@ -14,8 +14,8 @@ interface TravelAnim {
   isBacktrack: boolean;
 }
 
-interface GameState {
-  screen: "title" | "playing" | "maze" | "archive" | "sort";
+export interface GameState {
+  screen: "title" | "playing" | "maze" | "archive" | "sort" | "breaker";
   runStartAt: number | null;
   runHops: number;
   runRewinds: number;
@@ -69,6 +69,7 @@ interface GameState {
   enterMaze: () => void;
   enterArchive: () => void;
   enterSort: () => void;
+  enterBreaker: () => void;
 }
 
 function initialReveal(level: LevelDef): Set<string> {
@@ -153,8 +154,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   canTravelTo: (nodeId) => {
-    const { level, graph, currentNodeId, revealedNodeIds, travelAnim, dfsPath, rewindCharges, failed } = get();
-    if (travelAnim || failed) return false;
+    const { level, graph, currentNodeId, revealedNodeIds, travelAnim, dfsPath, rewindCharges, failed, won } = get();
+    if (travelAnim || failed || won) return false;
     if (!graph.hasEdge(currentNodeId, nodeId)) return false;
 
     // BFS Torch is the only ability that gates movement behind an explicit
@@ -261,8 +262,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   },
 
   triggerAbility: () => {
-    const { level, graph, currentNodeId, revealedNodeIds, failed } = get();
-    if (failed) return;
+    const { level, graph, currentNodeId, revealedNodeIds, failed, won } = get();
+    if (failed || won) return;
 
     if (level.ability === "bfsTorch") {
       set({ torchPulseAt: Date.now(), torchUsed: true });
@@ -318,6 +319,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   enterMaze: () => set({ screen: "maze" }),
   enterArchive: () => set({ screen: "archive" }),
   enterSort: () => set({ screen: "sort" }),
+  enterBreaker: () => set({ screen: "breaker" }),
 }));
 
 export { ACTS };

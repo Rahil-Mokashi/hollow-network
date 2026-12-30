@@ -1,3 +1,4 @@
+import { Shell, Panel } from "./Shell";
 import { useEffect, useState } from "react";
 import { useSortStore, SORT_ANIM_DURATION_MS, SORT_ARRAY } from "../game/sortStore";
 import { useGameStore } from "../game/store";
@@ -38,20 +39,16 @@ export function SortUI() {
   const maxComparisons = bothRun ? Math.max(bubbleStats!.comparisons, mergeStats!.comparisons) : undefined;
 
   return (
-    <div className="ui-layer">
-      <div className="panel top-bar sort-top-bar">
-        <div>
-          <div className="level-title">Bonus Trial — SortCraft</div>
-          <div className="briefing">
-            The same {SORT_ARRAY.length} crystals, sorted two ways. Bubble Sort only ever compares
-            neighbors; Merge Sort splits the row in half, sorts each half, then merges. Watch how
-            differently that scales.
-          </div>
-        </div>
-      </div>
-
-      <div className="panel maze-controls sort-controls">
-        <span className="panel-label">Algorithm</span>
+    <Shell
+      left={
+        <>
+          <Panel title="SortCraft" className="stage-panel" tuckAway={false}>
+            <p className="briefing">
+              The same {SORT_ARRAY.length} crystals, sorted two ways. Bubble Sort only ever compares neighbours; Merge
+              Sort splits the row in half, sorts each half, then merges. Watch how differently that scales.
+            </p>
+          </Panel>
+          <Panel title="Algorithm" tuckAway={false}>
         <div className="heuristic-toggle">
           {ALGORITHMS.map((a) => (
             <button
@@ -66,17 +63,17 @@ export function SortUI() {
         <button className="replay-btn" onClick={replay}>
           ↺ Replay sort
         </button>
-      </div>
-
-      <div className="panel algo-trace sort-trace">
-        <div className="panel-label">
-          Sort Trace <span className="live-dot" />
-        </div>
+          </Panel>
+        </>
+      }
+      right={
+        <>
+          <Panel title={<>Sort trace <span className="live-dot" /></>} className="algo-trace">
         <div className="trace-line">
           <span className="trace-key">operation</span>
           <span className="trace-val">
             {currentStep ? (currentStep.type === "compare" ? "comparing" : currentStep.type === "swap" ? "swapping" : "writing") : "—"}
-            {currentStep ? ` [${currentStep.indices.join(", ")}]` : ""}
+            {currentStep ? ` ${currentStep.values.join(" and ")}` : ""}
           </span>
         </div>
         <div className="trace-line">
@@ -90,10 +87,8 @@ export function SortUI() {
             {solving ? " (sorting…)" : ""}
           </span>
         </div>
-      </div>
-
-      <div className="panel maze-comparison sort-comparison">
-        <span className="panel-label">Algorithm Comparison</span>
+          </Panel>
+          <Panel title="Algorithm comparison">
         {ALGORITHMS.map((a) => {
           const stats = comparisonCounts[a];
           return (
@@ -122,16 +117,19 @@ export function SortUI() {
             from O(n²).
           </p>
         )}
-      </div>
-
-      <div className="maze-bottom-actions">
+          </Panel>
+        </>
+      }
+      bottom={
+        <>
         <button className="continue-btn maze-archive-btn" onClick={enterArchive}>
           Try the Archive (BST) →
         </button>
         <button className="continue-btn continue-btn-secondary maze-finish-btn" onClick={returnToTitle}>
           Return to Title
         </button>
-      </div>
-    </div>
+        </>
+      }
+    />
   );
 }

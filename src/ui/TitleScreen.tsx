@@ -1,8 +1,11 @@
+import { AudioToggle } from "./AudioToggle";
+import { QualityToggle } from "./QualityToggle";
 import { useGameStore, TOTAL_OPTIMAL_HOPS } from "../game/store";
 import { loadBestRun, formatTime } from "../game/score";
 
 export function TitleScreen() {
   const startRun = useGameStore((s) => s.startRun);
+  const enterBreaker = useGameStore((s) => s.enterBreaker);
   const best = loadBestRun(TOTAL_OPTIMAL_HOPS);
 
   return (
@@ -21,14 +24,24 @@ export function TitleScreen() {
           <span>Cycle detection</span>
           <span>Union-find</span>
         </div>
-        <button className="title-start-btn" onClick={startRun}>
-          Enter the Network
-        </button>
+        <div className="title-actions">
+          <button className="title-start-btn" onClick={startRun}>
+            Enter the Network
+          </button>
+          <button className="title-breaker-btn" onClick={enterBreaker}>
+            The Breaker
+            <small>Beat an algorithm by building its counterexample</small>
+          </button>
+        </div>
         {best && (
           <div className="title-best">
             Best run: <strong>{best.grade}</strong> rank · {best.hops} hops · {formatTime(best.timeMs)}
           </div>
         )}
+      </div>
+      <div className="panel system-bar">
+        <QualityToggle />
+        <AudioToggle />
       </div>
     </div>
   );

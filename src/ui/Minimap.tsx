@@ -1,3 +1,4 @@
+import { Panel } from "./Shell";
 import { useGameStore } from "../game/store";
 
 export function Minimap() {
@@ -21,9 +22,8 @@ export function Minimap() {
   });
 
   return (
-    <div className="panel minimap">
-      <div className="panel-label">Network Map</div>
-      <svg width="220" height="160" viewBox="0 0 220 160">
+    <Panel title="Network map" className="minimap">
+      <svg width="100%" viewBox="0 0 220 160" role="img" aria-label="Map of the network">
         {graph.edges.map((edge) => {
           const a = graph.nodes.get(edge.a)!;
           const b = graph.nodes.get(edge.b)!;
@@ -47,7 +47,7 @@ export function Minimap() {
           const p = project(node.position[0], node.position[2]);
           const isCurrent = id === currentNodeId;
           const isRevealed = revealedNodeIds.has(id);
-          const isAvailable = !isCurrent && !isRevealed && canTravelTo(id);
+          const isAvailable = !isCurrent && canTravelTo(id);
           const fill = isCurrent ? "#ffb066" : isRevealed ? "#c8894a" : "#2e6f9e";
 
           if (isCurrent) {
@@ -75,6 +75,6 @@ export function Minimap() {
           );
         })}
       </svg>
-    </div>
+    </Panel>
   );
 }
