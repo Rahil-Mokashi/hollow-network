@@ -3,8 +3,9 @@
 [![CI](https://github.com/Rahil-Mokashi/hollow-network/actions/workflows/ci.yml/badge.svg)](https://github.com/Rahil-Mokashi/hollow-network/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A complete 3D web game where the level *is* a graph data structure, played
-across an eight-stage campaign and capped off with three bonus trials —
-A* pathfinding, binary search trees, and sorting. Chambers are nodes,
+across an eight-stage campaign, three bonus trials (A* pathfinding, binary
+search trees, sorting), and **The Breaker**, a mode you win by building a
+network that makes a well-known algorithm give the wrong answer. Chambers are nodes,
 corridors are edges, and every ability you earn — the BFS Torch, the DFS
 Grapple, the Cycle Ward, the Union-Find Key, A* itself, BST insert/search,
 and two sorting algorithms — is a real, correctly-implemented algorithm,
@@ -20,11 +21,11 @@ procedural (Web Audio oscillators) — no audio files, nothing to license.
 | | |
 |---|---|
 | ![Title screen](public/screenshots/title.png) | ![Act I — The Entrance](public/screenshots/act1-entrance.png) |
-| Title screen — a slow cinematic orbit around all five acts' networks at once | Act I — The Entrance, the fully-revealed starting cluster |
+| Title screen: every act's network at once, each with its own silhouette | Act I: a solid ring marks where you are, dashed rings where you can go |
 | ![Act II — The Flood Vault](public/screenshots/act2-flood-vault.png) | ![Act IV — The Loop](public/screenshots/act4-the-loop.png) |
-| Act II — fog hides every chamber beyond your current one until the BFS Torch fires | Act IV — a true cyclic subgraph; the teal chamber has already been visited this loop |
-| ![Bonus Trial — The Maze](public/screenshots/bonus-maze.png) | |
-| Bonus Trial — The Maze: unexplored cells colored by the active strategy's heat field, explored cells lit gold in real expansion order | |
+| Act II: the BFS Torch has just lit every neighbour | Act IV: ring-shaped chambers for the act about cycles |
+| ![Bonus Trial — The Maze](public/screenshots/bonus-maze.png) | ![The Breaker](public/screenshots/breaker.png) |
+| The Maze: expanded cells are full size, the final path is raised | The Breaker: one refund, and Dijkstra settles B too early |
 
 ## Run it locally
 
@@ -37,44 +38,49 @@ Open the printed local URL (Vite defaults to `http://localhost:5173`). A
 title screen orbits all five networks before you start — click **Enter the
 Network** to begin.
 
-## Run the algorithm tests
+## Run the tests
 
 ```bash
-npm run test
+npm test                          # unit tests, no browser needed
+npx playwright install chromium   # once
+npm run build && npm run test:e2e # plays the built game in a real browser
 ```
 
-73 tests, zero dependency on rendering: BFS (traversal order, shortest-path,
-one-ring reveal), DFS (stack push/pop correctness, path-finding), cycle
-detection (true positives, and no false positives from walking back to a
-parent), union-find (component merging, path compression), every level's
-graph across the full 8-stage campaign (each stage's solvability and puzzle
-structure asserted against the real algorithms — both cyclic Act IV rings
-are verified with `detectCycle`, not eyeballed), the generalized
-stuck-detection failure state (fires exactly when no legal move remains,
-and provably does *not* misfire for abilities where it shouldn't), A*
-(correctness on open and blocked grids, both maze trials' solvability,
-deterministic generation, and — the actual point of the bonus module — that
-each strategy expands progressively more nodes as its guess gets worse:
-Manhattan ≤ Euclidean ≤ Dijkstra, all three still agreeing on the true
-shortest path), and BST (in-order traversal is sorted order for *any*
-insertion sequence — the one property that makes it a search tree at all —
-search correctly reports both found and legitimately-not-found values, and
-the game's own step-by-step attach-by-attach play matches what a direct
-insert would have produced), and sorting (bubble sort and merge sort both
-produce the exact same correctly-sorted output for random, sorted,
-reverse-sorted, duplicate-heavy, single-element, and empty input, and —
-the actual point of that trial — merge sort's comparison count grows
-asymptotically slower than bubble sort's as the array size doubles, not
-just "is smaller once").
+There are 190 unit tests in 14 files and 7 browser tests. The browser tests
+win the whole campaign with the keyboard alone, win and share a Breaker
+level, open a bad link, and check on every screen that no panels overlap at
+1366×768 and 390×844. CI runs lint, unit tests, build and browser tests on
+every push to `main` and every pull request.
+
+What the unit tests check:
+
+- **Search and structure.** BFS, DFS, cycle detection, union-find, A*, BST
+  and both sorts, including that Manhattan ≤ Euclidean ≤ Dijkstra in nodes
+  expanded on both mazes while all three agree on the shortest path.
+- **The trusted algorithms against brute force.** Dijkstra (300 seeded
+  random graphs), Bellman-Ford (300, with negative weights) and BFS (200)
+  must match a search of every simple path, on graphs of up to 7 nodes.
+- **The Breaker's explanations.** On random graphs, every "first wrong
+  step" the game names is checked against the same brute-force answer.
+- **The rules.** A scripted perfect campaign is 29 hops out of 29 and rank
+  S; every route through Act III is walked to prove nobody is stranded with
+  a charge left; the Cycle Ward is compared with `detectCycle` on 300
+  random graphs.
+- **The debrief.** On every stage, the trace it plays ends in the same
+  result as the tested algorithm.
+- **Untrusted input.** Damaged, oversized and out-of-range challenge links
+  and saved scores are rejected without a crash.
+- **Geometry.** Chamber meshes are closed surfaces, with no torn faces.
 
 ## Controls
 
-- **Click** a lit, connected chamber to travel to it — the camera flies
-  alongside the corridor's light pulse as you go, rather than snapping to
-  the new chamber after the fact.
+- **Click** a chamber with a dashed ring to travel to it, or press the
+  **number** shown beside it in the "Ways out" list. Every campaign stage
+  can be played from the keyboard.
 - **E** — use the current act's ability (BFS Torch / Union-Find Key). DFS
   Grapple and the Cycle Ward act through movement itself — there's no
   separate button.
+- **← →** — choose a side in the Archive.
 - **Drag** to orbit the camera; scroll to zoom.
 
 ## The campaign — eight stages across five acts
@@ -115,6 +121,43 @@ plain-language explanation of the real algorithm behind it, and the
 Algorithm Trace panel prints the actual live data structure (the DFS call
 stack, the cycle-detection back-edge, the union-find components) as you
 play — not asserted in a README, visibly running.
+
+## Debrief and progress
+
+After each stage you can open a debrief. It names the first step that took
+you off every shortest route and what it cost, draws both routes on the map,
+and steps through the stage's algorithm (play, pause, back, forward) with the
+matching line of pseudocode. The steps are recorded while the real algorithm
+runs, not animated on a timer.
+
+The furthest stage you reach is saved, and the title screen offers
+**Continue** and a stage list. Only a run from the first stage with nothing
+skipped is graded.
+
+## The Breaker
+
+Each level states a claim about an algorithm. It is false. You get a small
+network where it happens to hold, and one to three changes to break it. The
+flawed algorithm and a trusted one both run on every edit, both routes are
+drawn, and you win when their answers differ.
+
+| Level | Claim to break | Trusted answer | What it teaches |
+|---|---|---|---|
+| 1 | The first path DFS finds is the shortest | BFS | First found is not nearest |
+| 2 | Always walking to the neighbour nearest the goal is optimal | Dijkstra | A good-looking step can lead somewhere bad |
+| 3 | Dijkstra works with a negative corridor | Bellman-Ford | Settling is safe only without refunds |
+| 4 | A* is optimal with any heuristic | Dijkstra | The heuristic must never overestimate |
+
+The game names the first step where the flawed run went wrong, for example:
+"Step 2: Dijkstra settled B at 2 and never looked at it again. Its true
+distance is 1, by A → C → B." In the DFS and greedy levels that is the first
+step off every shortest route. In the Dijkstra level it is the first chamber
+settled at a wrong distance. In the A* level it is the moment the goal was
+accepted, because this A* reopens chambers and can undo any earlier mistake.
+
+Level 3 uses one-way corridors and refuses a network with a negative cycle,
+since that has no shortest path. **Copy challenge link** puts your network
+in the URL, so it can be shared without a server.
 
 ## Bonus Trial — The Maze (A*)
 
@@ -195,14 +238,35 @@ color alone: the current chamber carries a solid neutral ring (plus a
 diamond marker on the minimap); a reachable-but-unvisited chamber carries a
 thinner, breathing ring (plus a dashed minimap outline). A colorblind
 player can tell "where am I" and "where can I go" without relying on hue at
-all.
+all. In the Maze, expanded cells are larger than untouched ones and the
+final path is raised. In The Breaker, the trusted route is a smooth tube and
+the flawed one a string of beads.
+
+The canvas has a text counterpart: a list of the ways out as real buttons,
+and a live region that announces arrivals, reveals, déjà vu, failure and
+success. Chambers the fog hides are named only by direction, so the list
+gives nothing away. Focus is always visible, and `prefers-reduced-motion`
+stops camera drift, the title orbit, shader motion and flashes.
+
+## Graphics settings
+
+**Auto** starts on High and drops to Low if the frame rate declines.
+**Low** renders at pixel ratio 1 with fewer stars and no post-processing,
+cavern floor or drifting shards. The choice is remembered.
+
+Chambers, maze cells and crystals are instanced, so a scene costs few draw
+calls. Measured on High at 1366×768 with post-processing included, as draw
+calls per frame, before and after the December 2026 rework: title 112 → 26, Act I
+30 → 29, Maze Trial I 294 → 25. The most measured in a campaign stage is 40.
+No scene has more than 6 point lights. **Frame rate has not been measured on
+a real graphics card**, so none is claimed.
 
 ## Scoring and replayability
 
 Runs are graded S/A/B/C by how close your total hop count across the full
 campaign comes to the theoretical optimum (computed once from real
 `bfsShortestPath` calls, not hand-tuned: 29 hops, with Act V measured with
-its bridge in place). Skipping a stage makes the run a practice run: no
+its bridge in place). Skipping a stage, or starting from a later one, makes it a practice run: no
 grade, and your best run is left alone. Your best run (fewest hops, then
 fastest time) persists in `localStorage` and is shown on the title screen
 and compared against on every finale. "Copy Results" puts a shareable
@@ -215,6 +279,9 @@ one-line summary on the clipboard.
   invitation), steady amber (visited), bright pulsing amber with a solid
   ring (current), pale cyan (a distant, not-yet-connected island in Act V),
   violet flash (déjà vu in Act IV).
+- Each act has its own chamber shape: boulders, water-worn strata, spires,
+  rings, and stones split in two. Light leaks from seams in the rock and
+  runs along open corridors, over a floor of contour lines.
 - The title screen is a slow cinematic orbit around all five acts' networks
   at once — the whole concept in one glance before you ever click Start.
 - The camera flies alongside the traveling light pulse through each
@@ -243,15 +310,13 @@ one-line summary on the clipboard.
 
 ```
 src/graph/   pure TypeScript — Graph model, bfs, dfs, cycleDetect,
-             unionFind, astar, bst, sort, and the full Vitest suite. No
+             unionFind, astar, bst, sort, a binary heap, dijkstra,
+             bellmanFord, and the Breaker's flawed runs and judge. No
              React or Three.js imports anywhere in this folder, by design.
 src/scene/   React Three Fiber components that read graph/game state and
-             render it — chambers, corridors, fog-of-war particles, the
-             island-drift group, the title backdrop, the maze grid, the
-             BST tree layout, the sort pillars, the camera rigs (including
-             the travel flythrough). Never mutates state directly (except
-             two deliberate, real mutations: the Union-Find Key adding the
-             bridge edge, and the Archive's tree growing by insertion).
+             render it. One frame loop drives each network; the camera has
+             its own. The scene reports that a journey has finished, and
+             the store decides everything else.
 src/game/    level data — eight campaign stages, the seeded maze generator
              (two trials), the Archive's insert/search sequence, and
              SortCraft's fixed row — the Zustand store tying player
@@ -259,13 +324,45 @@ src/game/    level data — eight campaign stages, the seeded maze generator
              act's ability-specific state together, plus score.ts for
              grading and best-run persistence, and audioStore.ts for the
              mute/volume UI state.
-src/ui/      HUD, the literal node-edge minimap, the live Algorithm Trace
-             panel, the Field Notes codex, the title screen, the failure/
-             retry banner, the persistent volume/mute control, and all
-             three bonus trials' controls.
+             Also breakerStore, challengeLink (encode and strict decode),
+             qualityStore, and the wording for exits and announcements.
+src/ui/      The shared grid layout every screen uses, the HUD, the
+             node-edge minimap, the live Algorithm Trace panel, the Field
+             Notes codex, the title screen, the graphics and volume
+             controls, and the panels of The Breaker and the three trials.
 src/audio/   procedural Web Audio sound design — one-shot cues and the
              continuously evolving ambient bed — no external files.
 ```
+
+## Design decisions
+
+- **The algorithms do not know about the game.** `src/graph` is plain
+  TypeScript, so it can be tested against brute force without a renderer.
+- **A brute-force oracle for tests.** Trying every simple path is far too
+  slow to ship, but simple enough to trust. On 7 nodes it is instant, which
+  makes it a good judge for the fast algorithms.
+- **Each attempt gets its own copy of the graph.** The Union-Find Key adds
+  an edge. When that edge was added to the shared level data, Act V could be
+  played properly only once.
+- **A* reopens chambers.** With a closed set that is never reopened, an
+  admissible but inconsistent heuristic can also give a wrong answer. With
+  reopening, an overestimate is the only possible cause, so the lesson the
+  game states is always the true reason.
+- **Links and saved data are untrusted.** A challenge link must match one
+  fixed grammar before any of it is used, and the network must then pass the
+  same rules as a player's edit.
+- **No backend.** There is nothing to store on a server, and a leaderboard
+  fed by scores from the browser would be easy to fake.
+
+## Known limits
+
+- Frame rate has not been measured on real hardware.
+- The 3D view itself is not described to screen readers; the lists and
+  announcements beside it are.
+- A best run saved by an older version after skipping only some stages
+  cannot always be told from an honest one. It is ignored only when it has
+  fewer hops than is possible.
+- Challenge links carry the network, not proof that the sender solved it.
 
 ## Algorithms taught
 
@@ -277,4 +374,5 @@ src/audio/   procedural Web Audio sound design — one-shot cues and the
 | Union-find / connectivity | Union-Find Key ability, Act V |
 | A* search + heuristic design (vs. Dijkstra) | Bonus Trial — The Maze (2 trials) |
 | Binary search tree insert / search | Bonus Trial — The Archive |
+| Dijkstra's assumptions, Bellman-Ford, admissible heuristics, greedy search | The Breaker |
 | Bubble sort vs. merge sort | Bonus Trial — SortCraft |
