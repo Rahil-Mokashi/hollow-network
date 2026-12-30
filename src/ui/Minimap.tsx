@@ -1,4 +1,5 @@
 import { Panel } from "./Shell";
+import { mapProjection, MAP_HEIGHT, MAP_WIDTH } from "./mapProjection";
 import { useGameStore } from "../game/store";
 
 export function Minimap() {
@@ -7,29 +8,15 @@ export function Minimap() {
   const revealedNodeIds = useGameStore((s) => s.revealedNodeIds);
   const canTravelTo = useGameStore((s) => s.canTravelTo);
 
-  const xs = graph.nodeIds().map((id) => graph.nodes.get(id)!.position[0]);
-  const zs = graph.nodeIds().map((id) => graph.nodes.get(id)!.position[2]);
-  const minX = Math.min(...xs) - 3;
-  const maxX = Math.max(...xs) + 3;
-  const minZ = Math.min(...zs) - 3;
-  const maxZ = Math.max(...zs) + 3;
-  const width = maxX - minX;
-  const height = maxZ - minZ;
-
-  const project = (x: number, z: number) => ({
-    x: ((x - minX) / width) * 220,
-    y: ((z - minZ) / height) * 160,
-  });
+  const at = mapProjection(graph);
 
   return (
     <Panel title="Network map" className="minimap">
-      <svg width="100%" viewBox="0 0 220 160" role="img" aria-label="Map of the network">
+      <svg width="100%" viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} role="img" aria-label="Map of the network">
         {graph.edges.map((edge) => {
-          const a = graph.nodes.get(edge.a)!;
-          const b = graph.nodes.get(edge.b)!;
           const revealed = revealedNodeIds.has(edge.a) && revealedNodeIds.has(edge.b);
-          const pa = project(a.position[0], a.position[2]);
-          const pb = project(b.position[0], b.position[2]);
+          const pa = at(edge.a);
+          const pb = at(edge.b);
           return (
             <line
               key={`${edge.a}-${edge.b}`}
@@ -43,8 +30,7 @@ export function Minimap() {
           );
         })}
         {graph.nodeIds().map((id) => {
-          const node = graph.nodes.get(id)!;
-          const p = project(node.position[0], node.position[2]);
+          const p = at(id);
           const isCurrent = id === currentNodeId;
           const isRevealed = revealedNodeIds.has(id);
           const isAvailable = !isCurrent && canTravelTo(id);

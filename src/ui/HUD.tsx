@@ -5,6 +5,7 @@ import { LiveRegion } from "./LiveRegion";
 import { Minimap } from "./Minimap";
 import { AlgorithmTrace } from "./AlgorithmTrace";
 import { FieldNotes } from "./FieldNotes";
+import { Debrief } from "./Debrief";
 import { useGameStore, ACTS, nextActAfter, TOTAL_OPTIMAL_HOPS } from "../game/store";
 import { saveBestRun, computeGrade, formatTime, type BestRun } from "../game/score";
 
@@ -25,6 +26,8 @@ function FinaleSummary() {
   const enterBreaker = useGameStore((s) => s.enterBreaker);
 
   const runPractice = useGameStore((s) => s.runPractice);
+  // Skipping Act V ends the campaign without a walk to look back on.
+  const walkedToGoal = useGameStore((s) => s.walk[s.walk.length - 1] === s.level.goalId);
   const [timeMs] = useState(() => (runStartAt ? Date.now() - runStartAt : 0));
   const [saved, setSaved] = useState<{ best: BestRun; isNewBest: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
@@ -67,7 +70,7 @@ function FinaleSummary() {
         {saved?.isNewBest && <span className="new-best-badge">New Best</span>}
       </div>
       {runPractice && (
-        <p className="finale-note">Stages were skipped, so this run is not graded and your best run is unchanged.</p>
+        <p className="finale-note">This run did not play every stage from the start, so it is not graded and your best run is unchanged.</p>
       )}
       {saved && !saved.isNewBest && (
         <p className="finale-note">
@@ -95,6 +98,8 @@ function FinaleSummary() {
           <span className="stat-label">déjà vu</span>
         </div>
       </div>
+
+      {walkedToGoal && <DebriefToggle />}
 
       <ul className="finale-list">
         <li>Breadth-first search — the Torch</li>
@@ -147,6 +152,7 @@ export function HUD() {
   const failReason = useGameStore((s) => s.failReason);
   const skipLevel = useGameStore((s) => s.skipLevel);
   const bridgeActive = useGameStore((s) => s.bridgeActive);
+  const runPractice = useGameStore((s) => s.runPractice);
 
   const showAbilityButton = level.ability === "bfsTorch" || level.ability === "unionFindKey";
   const unionReady = level.ability === "unionFindKey" && level.bridge && currentNodeId === level.bridge.a && !bridgeActive;
@@ -170,6 +176,7 @@ export function HUD() {
         )}
         {level.ability === "dfsGrapple" && <Lanterns label="Rewind charges" lit={rewindCharges} total={level.rewindCharges ?? 0} />}
         {level.ability === "cycleWard" && <Lanterns label="Loops lost" lit={loopRepeats} total={level.loopFailThreshold ?? 3} warn />}
+        {runPractice && <p className="practice-note">Practice run: not graded, because it did not play every stage.</p>}
         <div className="stage-footer">
           <div className="act-pips" role="img" aria-label={`Stage ${stageIndex + 1} of ${ACTS.length}`}>
             {ACTS.map((act, i) => (
@@ -228,6 +235,7 @@ export function HUD() {
         <button className="continue-btn" onClick={() => (next ? advanceToLevel(next) : restartLevel())} autoFocus>
           {next ? `Continue to ${next.title}` : "Replay"}
         </button>
+        <DebriefToggle />
       </div>
     );
   }
@@ -236,6 +244,18 @@ export function HUD() {
     <>
       <LiveRegion />
       <Shell left={left} right={right} center={center} bottom={bottom} />
+    </>
+  );
+}
+
+function DebriefToggle() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="debrief-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Hide the debrief" : "Debrief: your route against the algorithm"}
+      </button>
+      {open && <Debrief />}
     </>
   );
 }

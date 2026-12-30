@@ -6,6 +6,7 @@ import { wardStart, wardStep } from "../graph/cycleDetect";
 import type { WardState } from "../graph/cycleDetect";
 import { ACT1, ACTS } from "./levels";
 import type { LevelDef } from "./levels";
+import { saveProgress } from "./progress";
 import { playChime, playCommit, playRewind, playDejaVu, playFanfare, playSwell, playWhoosh } from "../audio/sound";
 
 interface TravelAnim {
@@ -27,6 +28,8 @@ export interface GameState {
   /** This attempt's own copy of the level graph. The Key adds the bridge here, never to level.graph. */
   graph: Graph;
   currentNodeId: string;
+  /** Every chamber stood on this attempt, in order, for the debrief. */
+  walk: string[];
   revealedNodeIds: Set<string>;
   hopsTaken: number;
   optimalHops: number | null;
@@ -64,7 +67,8 @@ export interface GameState {
   advanceToLevel: (level: LevelDef) => void;
   restartLevel: () => void;
   skipLevel: () => void;
-  startRun: () => void;
+  /** Starts at a stage (0 is the whole campaign). Starting later makes a practice run. */
+  startRun: (stage?: number) => void;
   returnToTitle: () => void;
   enterMaze: () => void;
   enterArchive: () => void;
@@ -102,6 +106,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   level: ACT1,
   graph: ACT1.graph.clone(),
   currentNodeId: ACT1.startId,
+  walk: [ACT1.startId],
   revealedNodeIds: initialReveal(ACT1),
   hopsTaken: 0,
   optimalHops: computeOptimal(ACT1),
@@ -134,6 +139,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       level,
       graph: level.graph.clone(),
       currentNodeId: level.startId,
+      walk: [level.startId],
       revealedNodeIds: initialReveal(level),
       hopsTaken: 0,
       optimalHops: computeOptimal(level),
@@ -203,6 +209,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     const patch: Partial<GameState> = {
       currentNodeId: to,
+      walk: [...state.walk, to],
       travelAnim: null,
       hopsTaken: hopsTaken + 1,
       revealedNodeIds: nextRevealed,
@@ -236,6 +243,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       const threshold = level.loopFailThreshold ?? 3;
       if ((patch.loopRepeats ?? loopRepeats) >= threshold) {
         patch.currentNodeId = level.startId;
+        patch.walk = [...state.walk, to, level.startId];
         patch.ward = wardStart(level.startId);
         patch.loopRepeats = 0;
       }
@@ -293,7 +301,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
   },
 
-  advanceToLevel: (level) => get().loadLevel(level),
+  advanceToLevel: (level) => {
+    saveProgress(ACTS.findIndex((a) => a.id === level.id));
+    get().loadLevel(level);
+  },
   restartLevel: () => get().loadLevel(get().level),
 
   skipLevel: () => {
@@ -302,7 +313,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     const idx = ACTS.findIndex((a) => a.id === level.id);
     const next = idx >= 0 && idx < ACTS.length - 1 ? ACTS[idx + 1] : null;
     if (next) {
-      get().loadLevel(next);
+      get().advanceToLevel(next);
     } else {
       // Last stage (Act V) — skipping it means completing the campaign.
       clearTimeout(torchTimer);
@@ -310,9 +321,9 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
   },
 
-  startRun: () => {
-    set({ screen: "playing", runStartAt: Date.now(), runHops: 0, runRewinds: 0, runDejaVu: 0, runPractice: false });
-    get().loadLevel(ACT1);
+  startRun: (stage = 0) => {
+    set({ screen: "playing", runStartAt: Date.now(), runHops: 0, runRewinds: 0, runDejaVu: 0, runPractice: stage > 0 });
+    get().loadLevel(ACTS[stage]);
   },
 
   returnToTitle: () => set({ screen: "title" }),
